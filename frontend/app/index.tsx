@@ -12,7 +12,7 @@ import {
   Keyboard,
   Alert,
   Dimensions,
-  FlatList,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -24,75 +24,83 @@ import * as Speech from 'expo-speech';
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const { width, height } = Dimensions.get('window');
 
-// Traductions
-const translations = {
+// === COULEURS DU THÈME FUTURISTE ===
+const COULEURS = {
+  fondPrincipal: '#0D1117',      // Noir profond
+  fondSecondaire: '#161B22',     // Noir gris
+  fondCarte: '#21262D',          // Gris foncé
+  violet: '#8B5CF6',             // Violet lumineux
+  violetClair: '#A78BFA',        // Violet clair
+  violetFonce: '#6D28D9',        // Violet foncé
+  bleu: '#3B82F6',               // Bleu
+  vert: '#10B981',               // Vert succès
+  rouge: '#EF4444',              // Rouge erreur
+  textePrincipal: '#FFFFFF',     // Blanc
+  texteSecondaire: '#8B949E',    // Gris clair
+  bordure: '#30363D',            // Bordure
+};
+
+// === TRADUCTIONS ===
+const traductions = {
   fr: {
-    appName: 'Pathfinder IA',
-    searchPlaceholder: 'Où voulez-vous aller ?',
+    appName: 'City Guide',
+    slogan: 'Ton guide urbain intelligent',
+    searchPlaceholder: 'Où veux-tu aller ?',
     walking: 'À pied',
     driving: 'Voiture',
     cycling: 'Vélo',
     favorites: 'Favoris',
     results: 'Résultats',
     routeTo: 'Itinéraire vers',
-    aiTitle: 'Assistant de Navigation IA',
-    aiSubtitle: 'Posez-moi une question en langage naturel !',
-    trySaying: 'Essayez de dire :',
-    example1: '"Trouve un restaurant proche"',
-    example2: '"Montre la pharmacie la plus proche"',
-    example3: '"Emmène-moi à un café"',
-    example4: '"Où est la station de bus ?"',
-    example5: '"Je cherche un hôtel"',
-    languages: 'Français & Anglais',
-    locationAware: 'Géolocalisé',
+    aiTitle: 'City Guide IA',
+    aiSubtitle: 'Ton guide urbain personnel',
+    trySaying: 'Essaie de dire :',
+    example1: '"Trouve un resto cool"',
+    example2: '"Spot photo pour Instagram"',
+    example3: '"Endroit secret du coin"',
+    example4: '"Café calme pour travailler"',
+    languages: 'FR / EN',
     position: 'Position',
-    searching: 'Recherche en cours...',
+    searching: 'Je cherche...',
     addedToFavorites: 'Ajouté aux favoris !',
     success: 'Succès',
     error: 'Erreur',
     positionUnavailable: 'Position non disponible',
     routeError: 'Impossible de calculer l\'itinéraire',
     permissionDenied: 'Permission refusée',
-    permissionMessage: 'L\'accès à la localisation est nécessaire pour utiliser cette application.',
-    errorOccurred: 'Désolé, une erreur s\'est produite. Veuillez réessayer.',
-    aiAssistant: 'Assistant IA',
-    restaurant: 'Restaurant',
-    coffeeShop: 'Café',
-    pharmacy: 'Pharmacie',
-    hotel: 'Hôtel',
-    gasStation: 'Station',
-    supermarket: 'Supermarché',
-    // Traductions pour la navigation vocale
+    permissionMessage: 'L\'accès à la localisation est nécessaire.',
+    errorOccurred: 'Oups, une erreur s\'est produite.',
+    aiAssistant: 'Guide IA',
     voiceEnabled: 'Voix activée',
-    voiceDisabled: 'Voix désactivée',
-    startNavigation: 'Démarrer la navigation',
-    stopNavigation: 'Arrêter',
-    navigationStarted: 'Navigation démarrée vers',
-    youHaveArrived: 'Vous êtes arrivé à destination',
-    inMeters: 'Dans %d mètres',
-    inKilometers: 'Dans %d kilomètres',
-    nextStep: 'Prochaine étape',
-    stepOf: 'Étape %d sur %d',
+    voiceDisabled: 'Voix off',
+    startNavigation: 'C\'est parti !',
+    stopNavigation: 'Stop',
+    home: 'Maison',
+    work: 'Travail',
+    addFavorite: 'Ajouter un favori',
+    modeCreator: 'Mode Créateur',
+    modeSecrets: 'Secrets Locaux',
+    modeFoodie: 'Mode Foodie',
+    talkToGuide: 'Parle à ton guide',
   },
   en: {
-    appName: 'Pathfinder AI',
+    appName: 'City Guide',
+    slogan: 'Your smart urban guide',
     searchPlaceholder: 'Where do you want to go?',
-    walking: 'Walking',
-    driving: 'Driving',
-    cycling: 'Cycling',
+    walking: 'Walk',
+    driving: 'Drive',
+    cycling: 'Bike',
     favorites: 'Favorites',
     results: 'Results',
     routeTo: 'Route to',
-    aiTitle: 'AI Navigation Assistant',
-    aiSubtitle: 'Ask me anything in natural language!',
+    aiTitle: 'City Guide AI',
+    aiSubtitle: 'Your personal urban guide',
     trySaying: 'Try saying:',
-    example1: '"Find a restaurant near me"',
-    example2: '"Show nearest pharmacy"',
-    example3: '"Take me to a coffee shop"',
-    example4: '"Where is the bus station?"',
-    example5: '"I\'m looking for a hotel"',
-    languages: 'English & French',
-    locationAware: 'Location-aware',
+    example1: '"Find a cool restaurant"',
+    example2: '"Photo spot for Instagram"',
+    example3: '"Local hidden gem"',
+    example4: '"Quiet café to work"',
+    languages: 'FR / EN',
     position: 'Position',
     searching: 'Searching...',
     addedToFavorites: 'Added to favorites!',
@@ -101,33 +109,27 @@ const translations = {
     positionUnavailable: 'Position unavailable',
     routeError: 'Unable to calculate route',
     permissionDenied: 'Permission denied',
-    permissionMessage: 'Location access is required to use this app.',
-    errorOccurred: 'Sorry, an error occurred. Please try again.',
-    aiAssistant: 'AI Assistant',
-    restaurant: 'Restaurant',
-    coffeeShop: 'Coffee shop',
-    pharmacy: 'Pharmacy',
-    hotel: 'Hotel',
-    gasStation: 'Gas station',
-    supermarket: 'Supermarket',
-    // Voice navigation translations
-    voiceEnabled: 'Voice enabled',
-    voiceDisabled: 'Voice disabled',
-    startNavigation: 'Start navigation',
+    permissionMessage: 'Location access is required.',
+    errorOccurred: 'Oops, something went wrong.',
+    aiAssistant: 'AI Guide',
+    voiceEnabled: 'Voice on',
+    voiceDisabled: 'Voice off',
+    startNavigation: 'Let\'s go!',
     stopNavigation: 'Stop',
-    navigationStarted: 'Navigation started to',
-    youHaveArrived: 'You have arrived at your destination',
-    inMeters: 'In %d meters',
-    inKilometers: 'In %d kilometers',
-    nextStep: 'Next step',
-    stepOf: 'Step %d of %d',
+    home: 'Home',
+    work: 'Work',
+    addFavorite: 'Add favorite',
+    modeCreator: 'Creator Mode',
+    modeSecrets: 'Local Secrets',
+    modeFoodie: 'Foodie Mode',
+    talkToGuide: 'Talk to your guide',
   }
 };
 
-type Language = 'fr' | 'en';
+type Langue = 'fr' | 'en';
 
-// Types
-interface Place {
+// === TYPES ===
+interface Lieu {
   id: string;
   name: string;
   display_name: string;
@@ -137,1033 +139,873 @@ interface Place {
   distance?: number;
 }
 
-interface RouteStep {
+interface EtapeItineraire {
   instruction: string;
   distance: number;
   duration: number;
   name: string;
 }
 
-interface DirectionsResponse {
+interface ReponseItineraire {
   distance: number;
   duration: number;
-  steps: RouteStep[];
+  steps: EtapeItineraire[];
   geometry: number[][];
 }
 
-interface ChatMessage {
+interface MessageChat {
   id: string;
   role: 'user' | 'assistant';
   content: string;
 }
 
-interface AIResponse {
-  message: string;
-  places?: Place[];
-  search_query?: string;
-  intent: string;
-}
-
 export default function Index() {
-  // État de la langue
-  const [language, setLanguage] = useState<Language>('fr');
-  const t = translations[language];
+  // === ÉTATS ===
+  const [langue, setLangue] = useState<Langue>('fr');
+  const t = traductions[langue];
   
-  // États de l'application
-  const [location, setLocation] = useState<Location.LocationObject | null>(null);
-  const [locationPermission, setLocationPermission] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
-  const [directions, setDirections] = useState<DirectionsResponse | null>(null);
-  const [transportMode, setTransportMode] = useState<'driving' | 'walking' | 'cycling'>('driving');
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const [showChat, setShowChat] = useState(false);
-  const [favorites, setFavorites] = useState<Place[]>([]);
+  const [localisation, setLocalisation] = useState<Location.LocationObject | null>(null);
+  const [recherche, setRecherche] = useState('');
+  const [chargement, setChargement] = useState(false);
+  const [lieux, setLieux] = useState<Lieu[]>([]);
+  const [lieuSelectionne, setLieuSelectionne] = useState<Lieu | null>(null);
+  const [itineraire, setItineraire] = useState<ReponseItineraire | null>(null);
+  const [modeTransport, setModeTransport] = useState<'driving' | 'walking' | 'cycling'>('walking');
+  const [messagesChat, setMessagesChat] = useState<MessageChat[]>([]);
+  const [favoris, setFavoris] = useState<Lieu[]>([]);
   const [sessionId] = useState(() => `session_${Date.now()}`);
   
-  // États pour la navigation vocale
-  const [voiceEnabled, setVoiceEnabled] = useState(true); // Voix activée par défaut
-  const [isNavigating, setIsNavigating] = useState(false); // Navigation en cours
-  const [currentStepIndex, setCurrentStepIndex] = useState(0); // Étape actuelle
-  const [isSpeaking, setIsSpeaking] = useState(false); // En train de parler
+  // États navigation vocale
+  const [voixActivee, setVoixActivee] = useState(true);
+  const [navigationEnCours, setNavigationEnCours] = useState(false);
+  const [etapeActuelle, setEtapeActuelle] = useState(0);
+  const [enTrainDeParler, setEnTrainDeParler] = useState(false);
   
-  const scrollViewRef = useRef<ScrollView>(null);
+  // États UI
+  const [modalChatVisible, setModalChatVisible] = useState(false);
+  
+  const scrollRef = useRef<ScrollView>(null);
 
-  // Load saved language preference
+  // === INITIALISATION ===
   useEffect(() => {
-    const loadLanguage = async () => {
-      try {
-        const savedLang = await AsyncStorage.getItem('app_language');
-        if (savedLang && (savedLang === 'fr' || savedLang === 'en')) {
-          setLanguage(savedLang);
-        }
-      } catch (error) {
-        console.error('Error loading language:', error);
-      }
-    };
-    loadLanguage();
+    chargerLangue();
+    demanderPermissionLocalisation();
+    chargerFavoris();
   }, []);
 
-  // Changer la langue
-  const toggleLanguage = async () => {
-    const newLang = language === 'fr' ? 'en' : 'fr';
-    setLanguage(newLang);
+  const chargerLangue = async () => {
     try {
-      await AsyncStorage.setItem('app_language', newLang);
-    } catch (error) {
-      console.error('Erreur sauvegarde langue:', error);
-    }
-  };
-
-  // ==================== FONCTIONS DE NAVIGATION VOCALE ====================
-  
-  // Fonction pour parler un texte
-  const parler = async (texte: string) => {
-    if (!voiceEnabled) return;
-    
-    try {
-      // Arrêter toute parole en cours
-      await Speech.stop();
-      setIsSpeaking(true);
-      
-      await Speech.speak(texte, {
-        language: language === 'fr' ? 'fr-FR' : 'en-US',
-        pitch: 1.0,
-        rate: 0.9, // Légèrement plus lent pour une meilleure compréhension
-        onDone: () => setIsSpeaking(false),
-        onError: () => setIsSpeaking(false),
-      });
-    } catch (error) {
-      console.error('Erreur de synthèse vocale:', error);
-      setIsSpeaking(false);
-    }
-  };
-
-  // Formater la distance pour la voix
-  const formaterDistanceVocale = (metres: number): string => {
-    if (language === 'fr') {
-      if (metres < 100) {
-        return `Dans ${Math.round(metres)} mètres`;
-      } else if (metres < 1000) {
-        return `Dans ${Math.round(metres / 10) * 10} mètres`;
-      } else {
-        return `Dans ${(metres / 1000).toFixed(1)} kilomètres`;
+      const langSauvee = await AsyncStorage.getItem('app_language');
+      if (langSauvee === 'fr' || langSauvee === 'en') {
+        setLangue(langSauvee);
       }
-    } else {
-      if (metres < 100) {
-        return `In ${Math.round(metres)} meters`;
-      } else if (metres < 1000) {
-        return `In ${Math.round(metres / 10) * 10} meters`;
-      } else {
-        return `In ${(metres / 1000).toFixed(1)} kilometers`;
-      }
+    } catch (e) {
+      console.error('Erreur chargement langue:', e);
     }
   };
 
-  // Démarrer la navigation vocale
-  const demarrerNavigation = async () => {
-    if (!directions || !selectedPlace) return;
-    
-    setIsNavigating(true);
-    setCurrentStepIndex(0);
-    
-    // Annonce de départ
-    const messageDepart = language === 'fr' 
-      ? `Navigation démarrée vers ${selectedPlace.name}. ${formaterDistanceVocale(directions.distance)} au total.`
-      : `Navigation started to ${selectedPlace.name}. ${formaterDistanceVocale(directions.distance)} total.`;
-    
-    await parler(messageDepart);
-    
-    // Lire la première instruction après un délai
-    setTimeout(() => {
-      if (directions.steps.length > 0) {
-        lireInstruction(0);
-      }
-    }, 3000);
+  const changerLangue = async () => {
+    const nouvelleLang = langue === 'fr' ? 'en' : 'fr';
+    setLangue(nouvelleLang);
+    await AsyncStorage.setItem('app_language', nouvelleLang);
   };
 
-  // Lire une instruction de navigation
-  const lireInstruction = async (index: number) => {
-    if (!directions || !isNavigating) return;
-    
-    const etapes = directions.steps;
-    if (index >= etapes.length) {
-      // Arrivée à destination
-      const messageArrivee = language === 'fr' 
-        ? 'Vous êtes arrivé à destination.'
-        : 'You have arrived at your destination.';
-      await parler(messageArrivee);
-      setIsNavigating(false);
-      return;
-    }
-    
-    const etape = etapes[index];
-    setCurrentStepIndex(index);
-    
-    // Construire le message vocal
-    const distanceVocale = formaterDistanceVocale(etape.distance);
-    const messageEtape = language === 'fr'
-      ? `${distanceVocale}. ${etape.instruction}`
-      : `${distanceVocale}. ${etape.instruction}`;
-    
-    await parler(messageEtape);
-  };
-
-  // Passer à l'étape suivante
-  const etapeSuivante = () => {
-    if (!directions || !isNavigating) return;
-    
-    const nouvelIndex = currentStepIndex + 1;
-    if (nouvelIndex < directions.steps.length) {
-      lireInstruction(nouvelIndex);
-    } else {
-      // Arrivée
-      const messageArrivee = language === 'fr' 
-        ? 'Vous êtes arrivé à destination.'
-        : 'You have arrived at your destination.';
-      parler(messageArrivee);
-      setIsNavigating(false);
-    }
-  };
-
-  // Arrêter la navigation vocale
-  const arreterNavigation = async () => {
-    setIsNavigating(false);
-    setCurrentStepIndex(0);
-    await Speech.stop();
-    setIsSpeaking(false);
-  };
-
-  // Basculer la voix on/off
-  const basculerVoix = async () => {
-    const nouvelEtat = !voiceEnabled;
-    setVoiceEnabled(nouvelEtat);
-    
-    if (!nouvelEtat) {
-      await Speech.stop();
-      setIsSpeaking(false);
-    }
-    
-    // Feedback vocal si activé
-    if (nouvelEtat) {
-      const message = language === 'fr' ? 'Voix activée' : 'Voice enabled';
-      parler(message);
-    }
-  };
-
-  // Relire l'instruction actuelle
-  const relireInstruction = () => {
-    if (directions && isNavigating) {
-      lireInstruction(currentStepIndex);
-    }
-  };
-
-  // ==================== FIN FONCTIONS NAVIGATION VOCALE ====================
-
-  // Initialiser
-  useEffect(() => {
-    requestLocationPermission();
-    loadFavorites();
-  }, []);
-
-  // Request location permission
-  const requestLocationPermission = async () => {
+  // === LOCALISATION ===
+  const demanderPermissionLocalisation = async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status === 'granted') {
-        setLocationPermission(true);
-        getCurrentLocation();
+        obtenirPosition();
       } else {
-        Alert.alert(
-          t.permissionDenied,
-          t.permissionMessage
-        );
+        Alert.alert(t.permissionDenied, t.permissionMessage);
       }
-    } catch (error) {
-      console.error('Location permission error:', error);
+    } catch (e) {
+      console.error('Erreur permission:', e);
     }
   };
 
-  // Get current location
-  const getCurrentLocation = async () => {
+  const obtenirPosition = async () => {
     try {
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
-      setLocation(loc);
-    } catch (error) {
-      console.error('Error getting location:', error);
+      setLocalisation(loc);
+    } catch (e) {
+      console.error('Erreur localisation:', e);
     }
   };
 
-  // Load favorites
-  const loadFavorites = async () => {
+  // === FAVORIS ===
+  const chargerFavoris = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/favorites`);
-      setFavorites(response.data);
-    } catch (error) {
-      console.error('Error loading favorites:', error);
+      const reponse = await axios.get(`${API_URL}/api/favorites`);
+      setFavoris(reponse.data);
+    } catch (e) {
+      console.error('Erreur favoris:', e);
     }
   };
 
-  // Search with AI
-  const handleAISearch = async () => {
-    if (!searchQuery.trim()) return;
+  const ajouterFavori = async (lieu: Lieu) => {
+    try {
+      await axios.post(`${API_URL}/api/favorites`, {
+        name: lieu.name,
+        display_name: lieu.display_name,
+        lat: lieu.lat,
+        lon: lieu.lon,
+      });
+      chargerFavoris();
+      Alert.alert(t.success, t.addedToFavorites);
+    } catch (e) {
+      console.error('Erreur ajout favori:', e);
+    }
+  };
+
+  const supprimerFavori = async (id: string) => {
+    try {
+      await axios.delete(`${API_URL}/api/favorites/${id}`);
+      chargerFavoris();
+    } catch (e) {
+      console.error('Erreur suppression:', e);
+    }
+  };
+
+  // === NAVIGATION VOCALE ===
+  const parler = async (texte: string) => {
+    if (!voixActivee) return;
+    try {
+      await Speech.stop();
+      setEnTrainDeParler(true);
+      await Speech.speak(texte, {
+        language: langue === 'fr' ? 'fr-FR' : 'en-US',
+        pitch: 1.0,
+        rate: 0.9,
+        onDone: () => setEnTrainDeParler(false),
+        onError: () => setEnTrainDeParler(false),
+      });
+    } catch (e) {
+      setEnTrainDeParler(false);
+    }
+  };
+
+  const formaterDistanceVocale = (metres: number): string => {
+    if (langue === 'fr') {
+      if (metres < 100) return `Dans ${Math.round(metres)} mètres`;
+      if (metres < 1000) return `Dans ${Math.round(metres / 10) * 10} mètres`;
+      return `Dans ${(metres / 1000).toFixed(1)} kilomètres`;
+    } else {
+      if (metres < 100) return `In ${Math.round(metres)} meters`;
+      if (metres < 1000) return `In ${Math.round(metres / 10) * 10} meters`;
+      return `In ${(metres / 1000).toFixed(1)} kilometers`;
+    }
+  };
+
+  const demarrerNavigation = async () => {
+    if (!itineraire || !lieuSelectionne) return;
+    setNavigationEnCours(true);
+    setEtapeActuelle(0);
     
+    const message = langue === 'fr' 
+      ? `C'est parti ! Je te guide vers ${lieuSelectionne.name}. ${formaterDistanceVocale(itineraire.distance)} au total.`
+      : `Let's go! I'm guiding you to ${lieuSelectionne.name}. ${formaterDistanceVocale(itineraire.distance)} total.`;
+    
+    await parler(message);
+    setTimeout(() => lireEtape(0), 3000);
+  };
+
+  const lireEtape = async (index: number) => {
+    if (!itineraire || !navigationEnCours) return;
+    if (index >= itineraire.steps.length) {
+      const msgArrivee = langue === 'fr' ? 'Tu es arrivé ! Bonne visite !' : 'You\'ve arrived! Enjoy!';
+      await parler(msgArrivee);
+      setNavigationEnCours(false);
+      return;
+    }
+    
+    const etape = itineraire.steps[index];
+    setEtapeActuelle(index);
+    await parler(`${formaterDistanceVocale(etape.distance)}. ${etape.instruction}`);
+  };
+
+  const arreterNavigation = async () => {
+    setNavigationEnCours(false);
+    setEtapeActuelle(0);
+    await Speech.stop();
+  };
+
+  // === RECHERCHE IA ===
+  const rechercherIA = async () => {
+    if (!recherche.trim()) return;
     Keyboard.dismiss();
-    setIsLoading(true);
-    setPlaces([]);
-    setSelectedPlace(null);
-    setDirections(null);
+    setChargement(true);
+    setLieux([]);
+    setLieuSelectionne(null);
+    setItineraire(null);
     
-    // Add user message to chat
-    const userMessage: ChatMessage = {
+    // Ajouter message utilisateur
+    const msgUser: MessageChat = {
       id: `msg_${Date.now()}`,
       role: 'user',
-      content: searchQuery,
+      content: recherche,
     };
-    setChatMessages(prev => [...prev, userMessage]);
+    setMessagesChat(prev => [...prev, msgUser]);
     
     try {
-      const response = await axios.post<AIResponse>(`${API_URL}/api/ai/query`, {
-        query: searchQuery,
-        lat: location?.coords.latitude,
-        lon: location?.coords.longitude,
+      const reponse = await axios.post(`${API_URL}/api/ai/query`, {
+        query: recherche,
+        lat: localisation?.coords.latitude,
+        lon: localisation?.coords.longitude,
         session_id: sessionId,
       });
       
-      const aiResponse = response.data;
-      
-      // Add AI response to chat
-      const assistantMessage: ChatMessage = {
-        id: `msg_${Date.now()}_ai`,
+      const msgIA: MessageChat = {
+        id: `msg_${Date.now()}_ia`,
         role: 'assistant',
-        content: aiResponse.message,
+        content: reponse.data.message,
       };
-      setChatMessages(prev => [...prev, assistantMessage]);
+      setMessagesChat(prev => [...prev, msgIA]);
       
-      if (aiResponse.places && aiResponse.places.length > 0) {
-        setPlaces(aiResponse.places);
+      if (reponse.data.places?.length > 0) {
+        setLieux(reponse.data.places);
       }
       
-      setSearchQuery('');
+      setRecherche('');
       
-    } catch (error) {
-      console.error('AI search error:', error);
-      const errorMessage: ChatMessage = {
-        id: `msg_${Date.now()}_error`,
+    } catch (e) {
+      const msgErreur: MessageChat = {
+        id: `msg_${Date.now()}_err`,
         role: 'assistant',
         content: t.errorOccurred,
       };
-      setChatMessages(prev => [...prev, errorMessage]);
+      setMessagesChat(prev => [...prev, msgErreur]);
     } finally {
-      setIsLoading(false);
+      setChargement(false);
     }
   };
 
-  // Get directions
-  const getDirections = async (place: Place) => {
-    if (!location) {
+  // === ITINÉRAIRE ===
+  const obtenirItineraire = async (lieu: Lieu) => {
+    if (!localisation) {
       Alert.alert(t.error, t.positionUnavailable);
       return;
     }
     
-    setIsLoading(true);
-    setSelectedPlace(place);
+    setChargement(true);
+    setLieuSelectionne(lieu);
     
     try {
-      const response = await axios.post<DirectionsResponse>(`${API_URL}/api/directions`, {
-        start_lat: location.coords.latitude,
-        start_lon: location.coords.longitude,
-        end_lat: place.lat,
-        end_lon: place.lon,
-        mode: transportMode,
+      const reponse = await axios.post(`${API_URL}/api/directions`, {
+        start_lat: localisation.coords.latitude,
+        start_lon: localisation.coords.longitude,
+        end_lat: lieu.lat,
+        end_lon: lieu.lon,
+        mode: modeTransport,
       });
-      
-      setDirections(response.data);
-      
-    } catch (error) {
-      console.error('Directions error:', error);
+      setItineraire(reponse.data);
+    } catch (e) {
       Alert.alert(t.error, t.routeError);
     } finally {
-      setIsLoading(false);
+      setChargement(false);
     }
   };
 
-  // Add to favorites
-  const addToFavorites = async (place: Place) => {
-    try {
-      await axios.post(`${API_URL}/api/favorites`, {
-        name: place.name,
-        display_name: place.display_name,
-        lat: place.lat,
-        lon: place.lon,
-      });
-      loadFavorites();
-      Alert.alert(t.success, t.addedToFavorites);
-    } catch (error) {
-      console.error('Error adding favorite:', error);
-    }
+  // === FORMATAGE ===
+  const formaterDistance = (metres: number): string => {
+    if (metres < 1000) return `${Math.round(metres)} m`;
+    return `${(metres / 1000).toFixed(1)} km`;
   };
 
-  // Remove from favorites
-  const removeFromFavorites = async (favoriteId: string) => {
-    try {
-      await axios.delete(`${API_URL}/api/favorites/${favoriteId}`);
-      loadFavorites();
-    } catch (error) {
-      console.error('Error removing favorite:', error);
-    }
+  const formaterDuree = (secondes: number): string => {
+    const minutes = Math.round(secondes / 60);
+    if (minutes < 60) return `${minutes} min`;
+    return `${Math.floor(minutes / 60)}h ${minutes % 60}min`;
   };
 
-  // Format distance
-  const formatDistance = (meters: number): string => {
-    if (meters < 1000) {
-      return `${Math.round(meters)} m`;
-    }
-    return `${(meters / 1000).toFixed(1)} km`;
-  };
-
-  // Format duration
-  const formatDuration = (seconds: number): string => {
-    const minutes = Math.round(seconds / 60);
-    if (minutes < 60) {
-      return `${minutes} min`;
-    }
-    const hours = Math.floor(minutes / 60);
-    const remainingMinutes = minutes % 60;
-    return `${hours}h ${remainingMinutes}min`;
-  };
-
-  // Transport mode icons
-  const transportModes = [
-    { mode: 'walking' as const, icon: 'walk-outline', label: t.walking },
-    { mode: 'driving' as const, icon: 'car-outline', label: t.driving },
-    { mode: 'cycling' as const, icon: 'bicycle-outline', label: t.cycling },
+  // === MODES SPÉCIAUX ===
+  const modesSpeciaux = [
+    { id: 'creator', icon: 'camera', label: langue === 'fr' ? 'Spot Photo' : 'Photo Spot', query: langue === 'fr' ? 'Trouve un spot photo' : 'Find a photo spot' },
+    { id: 'secrets', icon: 'compass', label: langue === 'fr' ? 'Secrets' : 'Secrets', query: langue === 'fr' ? 'Montre-moi un endroit cool caché' : 'Show me a cool hidden place' },
+    { id: 'foodie', icon: 'restaurant', label: 'Foodie', query: langue === 'fr' ? 'Un super resto du coin' : 'A great local restaurant' },
+    { id: 'coffee', icon: 'cafe', label: langue === 'fr' ? 'Café' : 'Coffee', query: langue === 'fr' ? 'Un café calme' : 'A quiet café' },
   ];
 
-  // Quick suggestion items
-  const quickSuggestions = [
-    { label: t.restaurant, icon: 'restaurant-outline', query: language === 'fr' ? 'Trouve un restaurant proche' : 'Find a restaurant near me' },
-    { label: t.coffeeShop, icon: 'cafe-outline', query: language === 'fr' ? 'Trouve un café proche' : 'Find a coffee shop near me' },
-    { label: t.pharmacy, icon: 'medkit-outline', query: language === 'fr' ? 'Trouve une pharmacie proche' : 'Find a pharmacy near me' },
-    { label: t.hotel, icon: 'bed-outline', query: language === 'fr' ? 'Trouve un hôtel proche' : 'Find a hotel near me' },
-    { label: t.gasStation, icon: 'car-outline', query: language === 'fr' ? 'Trouve une station essence' : 'Find a gas station near me' },
-    { label: t.supermarket, icon: 'cart-outline', query: language === 'fr' ? 'Trouve un supermarché proche' : 'Find a supermarket near me' },
+  const modesTransport = [
+    { mode: 'walking' as const, icon: 'walk', label: t.walking },
+    { mode: 'driving' as const, icon: 'car', label: t.driving },
+    { mode: 'cycling' as const, icon: 'bicycle', label: t.cycling },
   ];
 
+  // === RENDU ===
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <Ionicons name="navigate" size={28} color="#4A90D9" />
-            <Text style={styles.logoText}>{t.appName}</Text>
-          </View>
-          <View style={styles.headerRight}>
-            {/* Language Toggle */}
-            <TouchableOpacity
-              style={styles.languageButton}
-              onPress={toggleLanguage}
-            >
-              <Text style={styles.languageText}>{language.toUpperCase()}</Text>
-              <Ionicons name="globe-outline" size={18} color="#4A90D9" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.locationButton}
-              onPress={getCurrentLocation}
-            >
-              <Ionicons name="location" size={24} color="#4A90D9" />
+    <View style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.keyboardView}
+        >
+          {/* === EN-TÊTE === */}
+          <View style={styles.header}>
+            <View style={styles.logoContainer}>
+              <View style={styles.logoIcon}>
+                <Ionicons name="navigate" size={24} color={COULEURS.violet} />
+              </View>
+              <View>
+                <Text style={styles.logoText}>{t.appName}</Text>
+                <Text style={styles.sloganText}>{t.slogan}</Text>
+              </View>
+            </View>
+            <TouchableOpacity style={styles.languageBtn} onPress={changerLangue}>
+              <Text style={styles.languageText}>{langue.toUpperCase()}</Text>
+              <Ionicons name="globe-outline" size={16} color={COULEURS.violet} />
             </TouchableOpacity>
           </View>
-        </View>
 
-        {/* Search Bar */}
-        <View style={styles.searchContainer}>
-          <View style={styles.searchInputContainer}>
-            <Ionicons name="search" size={20} color="#666" style={styles.searchIcon} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder={t.searchPlaceholder}
-              placeholderTextColor="#999"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              onSubmitEditing={handleAISearch}
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={20} color="#666" />
-              </TouchableOpacity>
-            )}
+          {/* === BARRE DE RECHERCHE === */}
+          <View style={styles.searchSection}>
+            <View style={styles.searchContainer}>
+              <Ionicons name="search" size={20} color={COULEURS.texteSecondaire} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder={t.searchPlaceholder}
+                placeholderTextColor={COULEURS.texteSecondaire}
+                value={recherche}
+                onChangeText={setRecherche}
+                onSubmitEditing={rechercherIA}
+                returnKeyType="search"
+              />
+              {recherche.length > 0 && (
+                <TouchableOpacity onPress={() => setRecherche('')}>
+                  <Ionicons name="close-circle" size={20} color={COULEURS.texteSecondaire} />
+                </TouchableOpacity>
+              )}
+            </View>
+            <TouchableOpacity
+              style={styles.searchBtn}
+              onPress={rechercherIA}
+              disabled={chargement}
+            >
+              {chargement ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Ionicons name="send" size={18} color="#fff" />
+              )}
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            style={styles.searchButton}
-            onPress={handleAISearch}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <Ionicons name="send" size={20} color="#fff" />
-            )}
-          </TouchableOpacity>
-        </View>
 
-        {/* Quick suggestions */}
-        <View style={styles.suggestionsContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {quickSuggestions.map((suggestion) => (
+          {/* === MODES SPÉCIAUX === */}
+          <View style={styles.modesContainer}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {modesSpeciaux.map((mode) => (
+                <TouchableOpacity
+                  key={mode.id}
+                  style={styles.modeChip}
+                  onPress={() => {
+                    setRecherche(mode.query);
+                    rechercherIA();
+                  }}
+                >
+                  <Ionicons name={mode.icon as any} size={16} color={COULEURS.violet} />
+                  <Text style={styles.modeText}>{mode.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* === MODES DE TRANSPORT === */}
+          <View style={styles.transportSection}>
+            {modesTransport.map((mode) => (
               <TouchableOpacity
-                key={suggestion.label}
-                style={styles.suggestionChip}
+                key={mode.mode}
+                style={[
+                  styles.transportBtn,
+                  modeTransport === mode.mode && styles.transportBtnActive,
+                ]}
                 onPress={() => {
-                  setSearchQuery(suggestion.query);
+                  setModeTransport(mode.mode);
+                  if (lieuSelectionne) obtenirItineraire(lieuSelectionne);
                 }}
               >
-                <Ionicons name={suggestion.icon as any} size={16} color="#4A90D9" style={{ marginRight: 4 }} />
-                <Text style={styles.suggestionText}>{suggestion.label}</Text>
+                <Ionicons
+                  name={mode.icon as any}
+                  size={20}
+                  color={modeTransport === mode.mode ? '#fff' : COULEURS.texteSecondaire}
+                />
+                <Text style={[
+                  styles.transportText,
+                  modeTransport === mode.mode && styles.transportTextActive,
+                ]}>
+                  {mode.label}
+                </Text>
               </TouchableOpacity>
             ))}
-          </ScrollView>
-        </View>
+          </View>
 
-        {/* Transport Mode Selector */}
-        <View style={styles.transportContainer}>
-          {transportModes.map((mode) => (
-            <TouchableOpacity
-              key={mode.mode}
-              style={[
-                styles.transportButton,
-                transportMode === mode.mode && styles.transportButtonActive,
-              ]}
-              onPress={() => {
-                setTransportMode(mode.mode);
-                if (selectedPlace) {
-                  getDirections(selectedPlace);
-                }
-              }}
-            >
-              <Ionicons
-                name={mode.icon as any}
-                size={24}
-                color={transportMode === mode.mode ? '#fff' : '#666'}
-              />
-              <Text
-                style={[
-                  styles.transportLabel,
-                  transportMode === mode.mode && styles.transportLabelActive,
-                ]}
-              >
-                {mode.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Main Content */}
-        <ScrollView
-          ref={scrollViewRef}
-          style={styles.mainContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Location Status */}
-          {location && (
-            <View style={styles.locationStatus}>
-              <Ionicons name="location" size={16} color="#4A90D9" />
-              <Text style={styles.locationText}>
-                {t.position}: {location.coords.latitude.toFixed(4)}, {location.coords.longitude.toFixed(4)}
-              </Text>
-            </View>
-          )}
-
-          {/* Chat Messages */}
-          {chatMessages.length > 0 && (
-            <View style={styles.chatContainer}>
-              <View style={styles.chatHeader}>
-                <Ionicons name="chatbubbles-outline" size={20} color="#4A90D9" />
-                <Text style={styles.chatTitle}>{t.aiAssistant}</Text>
-                <TouchableOpacity onPress={() => setChatMessages([])}>
-                  <Ionicons name="trash-outline" size={18} color="#999" />
-                </TouchableOpacity>
+          {/* === CONTENU PRINCIPAL === */}
+          <ScrollView
+            ref={scrollRef}
+            style={styles.mainContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Messages Chat */}
+            {messagesChat.length > 0 && (
+              <View style={styles.chatSection}>
+                <View style={styles.chatHeader}>
+                  <Ionicons name="chatbubbles" size={18} color={COULEURS.violet} />
+                  <Text style={styles.chatTitle}>{t.aiAssistant}</Text>
+                  <TouchableOpacity onPress={() => setMessagesChat([])}>
+                    <Ionicons name="trash-outline" size={18} color={COULEURS.texteSecondaire} />
+                  </TouchableOpacity>
+                </View>
+                {messagesChat.slice(-4).map((msg) => (
+                  <View
+                    key={msg.id}
+                    style={[
+                      styles.chatBubble,
+                      msg.role === 'user' ? styles.userBubble : styles.aiBubble,
+                    ]}
+                  >
+                    <Text style={[
+                      styles.chatText,
+                      msg.role === 'user' && styles.userText,
+                    ]}>
+                      {msg.content}
+                    </Text>
+                  </View>
+                ))}
               </View>
-              {chatMessages.slice(-6).map((msg) => (
+            )}
+
+            {/* Résultats */}
+            {lieux.length > 0 && (
+              <View style={styles.resultsSection}>
+                <Text style={styles.sectionTitle}>{t.results}</Text>
+                {lieux.map((lieu) => (
+                  <TouchableOpacity
+                    key={lieu.id}
+                    style={[
+                      styles.placeCard,
+                      lieuSelectionne?.id === lieu.id && styles.placeCardSelected,
+                    ]}
+                    onPress={() => obtenirItineraire(lieu)}
+                  >
+                    <View style={styles.placeIcon}>
+                      <Ionicons name="location" size={20} color={COULEURS.violet} />
+                    </View>
+                    <View style={styles.placeInfo}>
+                      <Text style={styles.placeName}>{lieu.name}</Text>
+                      <Text style={styles.placeAddress} numberOfLines={1}>
+                        {lieu.display_name}
+                      </Text>
+                      {lieu.distance && (
+                        <Text style={styles.placeDistance}>
+                          {formaterDistance(lieu.distance)}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={styles.placeActions}>
+                      <TouchableOpacity
+                        style={styles.actionBtn}
+                        onPress={() => ajouterFavori(lieu)}
+                      >
+                        <Ionicons name="heart-outline" size={18} color={COULEURS.rouge} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.actionBtn, styles.goBtn]}
+                        onPress={() => obtenirItineraire(lieu)}
+                      >
+                        <Ionicons name="navigate" size={18} color="#fff" />
+                      </TouchableOpacity>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {/* Itinéraire */}
+            {itineraire && lieuSelectionne && (
+              <View style={styles.directionsSection}>
+                <View style={styles.directionsHeader}>
+                  <Text style={styles.sectionTitle}>{t.routeTo} {lieuSelectionne.name}</Text>
+                  <View style={styles.directionsSummary}>
+                    <View style={styles.summaryItem}>
+                      <Ionicons name="time" size={18} color={COULEURS.violet} />
+                      <Text style={styles.summaryText}>{formaterDuree(itineraire.duration)}</Text>
+                    </View>
+                    <View style={styles.summaryItem}>
+                      <Ionicons name="map" size={18} color={COULEURS.violet} />
+                      <Text style={styles.summaryText}>{formaterDistance(itineraire.distance)}</Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Contrôles Navigation Vocale */}
+                <View style={styles.voiceControls}>
+                  <TouchableOpacity
+                    style={[styles.voiceToggle, voixActivee && styles.voiceToggleActive]}
+                    onPress={() => setVoixActivee(!voixActivee)}
+                  >
+                    <Ionicons 
+                      name={voixActivee ? "volume-high" : "volume-mute"} 
+                      size={18} 
+                      color={voixActivee ? "#fff" : COULEURS.texteSecondaire} 
+                    />
+                    <Text style={[styles.voiceToggleText, voixActivee && { color: '#fff' }]}>
+                      {voixActivee ? t.voiceEnabled : t.voiceDisabled}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {!navigationEnCours ? (
+                    <TouchableOpacity style={styles.startNavBtn} onPress={demarrerNavigation}>
+                      <Ionicons name="play" size={18} color="#fff" />
+                      <Text style={styles.startNavText}>{t.startNavigation}</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity style={styles.stopNavBtn} onPress={arreterNavigation}>
+                      <Ionicons name="stop" size={18} color="#fff" />
+                      <Text style={styles.stopNavText}>{t.stopNavigation}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {/* Étape Actuelle */}
+                {navigationEnCours && itineraire.steps[etapeActuelle] && (
+                  <View style={styles.currentStepCard}>
+                    <View style={styles.currentStepHeader}>
+                      <Ionicons name={enTrainDeParler ? "volume-high" : "navigate"} size={24} color={COULEURS.violet} />
+                      <Text style={styles.currentStepNum}>
+                        {langue === 'fr' ? `Étape ${etapeActuelle + 1}/${itineraire.steps.length}` : `Step ${etapeActuelle + 1}/${itineraire.steps.length}`}
+                      </Text>
+                    </View>
+                    <Text style={styles.currentStepText}>
+                      {itineraire.steps[etapeActuelle].instruction}
+                    </Text>
+                    <Text style={styles.currentStepDistance}>
+                      {formaterDistance(itineraire.steps[etapeActuelle].distance)}
+                    </Text>
+                    <View style={styles.navControlBtns}>
+                      <TouchableOpacity style={styles.navCtrlBtn} onPress={() => lireEtape(etapeActuelle)}>
+                        <Ionicons name="refresh" size={20} color={COULEURS.violet} />
+                        <Text style={styles.navCtrlText}>{langue === 'fr' ? 'Relire' : 'Repeat'}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={[styles.navCtrlBtn, styles.navCtrlBtnPrimary]} 
+                        onPress={() => lireEtape(etapeActuelle + 1)}
+                      >
+                        <Ionicons name="arrow-forward" size={20} color="#fff" />
+                        <Text style={[styles.navCtrlText, { color: '#fff' }]}>{langue === 'fr' ? 'Suivant' : 'Next'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                {/* Liste des Étapes */}
+                <View style={styles.stepsContainer}>
+                  {itineraire.steps.map((etape, index) => (
+                    <TouchableOpacity
+                      key={index}
+                      style={[
+                        styles.stepItem,
+                        navigationEnCours && index === etapeActuelle && styles.stepItemActive,
+                      ]}
+                      onPress={() => navigationEnCours && lireEtape(index)}
+                    >
+                      <View style={styles.stepIndicator}>
+                        <View style={[
+                          styles.stepDot,
+                          navigationEnCours && index === etapeActuelle && styles.stepDotActive,
+                        ]} />
+                        {index < itineraire.steps.length - 1 && <View style={styles.stepLine} />}
+                      </View>
+                      <View style={styles.stepContent}>
+                        <Text style={[
+                          styles.stepInstruction,
+                          navigationEnCours && index === etapeActuelle && styles.stepInstructionActive,
+                        ]}>
+                          {etape.instruction}
+                        </Text>
+                        <Text style={styles.stepDistance}>
+                          {formaterDistance(etape.distance)} • {formaterDuree(etape.duration)}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* Favoris */}
+            {favoris.length > 0 && !itineraire && (
+              <View style={styles.favoritesSection}>
+                <Text style={styles.sectionTitle}>{t.favorites}</Text>
+                {favoris.map((fav) => (
+                  <TouchableOpacity
+                    key={fav.id}
+                    style={styles.favoriteCard}
+                    onPress={() => obtenirItineraire(fav)}
+                  >
+                    <Ionicons name="heart" size={18} color={COULEURS.rouge} />
+                    <Text style={styles.favoriteName}>{fav.name}</Text>
+                    <TouchableOpacity onPress={() => supprimerFavori(fav.id)}>
+                      <Ionicons name="close-circle" size={20} color={COULEURS.texteSecondaire} />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {/* État Vide */}
+            {!chargement && lieux.length === 0 && !itineraire && messagesChat.length === 0 && (
+              <View style={styles.emptyState}>
+                <View style={styles.emptyIcon}>
+                  <Ionicons name="sparkles" size={48} color={COULEURS.violet} />
+                </View>
+                <Text style={styles.emptyTitle}>{t.aiTitle}</Text>
+                <Text style={styles.emptySubtitle}>{t.aiSubtitle}</Text>
+                
+                <View style={styles.examplesCard}>
+                  <Text style={styles.examplesTitle}>{t.trySaying}</Text>
+                  {[t.example1, t.example2, t.example3, t.example4].map((ex, i) => (
+                    <TouchableOpacity
+                      key={i}
+                      style={styles.exampleRow}
+                      onPress={() => setRecherche(ex.replace(/"/g, ''))}
+                    >
+                      <Ionicons name="chatbubble-outline" size={14} color={COULEURS.violet} />
+                      <Text style={styles.exampleText}>{ex}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* Chargement */}
+            {chargement && (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={COULEURS.violet} />
+                <Text style={styles.loadingText}>{t.searching}</Text>
+              </View>
+            )}
+
+            <View style={styles.bottomSpacer} />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+
+      {/* === BOUTON IA FLOTTANT === */}
+      <TouchableOpacity
+        style={styles.floatingBtn}
+        onPress={() => setModalChatVisible(true)}
+      >
+        <Ionicons name="chatbubble-ellipses" size={24} color="#fff" />
+      </TouchableOpacity>
+
+      {/* === MODAL CHAT === */}
+      <Modal
+        visible={modalChatVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setModalChatVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t.talkToGuide}</Text>
+              <TouchableOpacity onPress={() => setModalChatVisible(false)}>
+                <Ionicons name="close" size={24} color={COULEURS.textePrincipal} />
+              </TouchableOpacity>
+            </View>
+            
+            <ScrollView style={styles.modalChat}>
+              {messagesChat.map((msg) => (
                 <View
                   key={msg.id}
                   style={[
-                    styles.chatMessage,
-                    msg.role === 'user' ? styles.userMessage : styles.assistantMessage,
+                    styles.modalBubble,
+                    msg.role === 'user' ? styles.modalUserBubble : styles.modalAiBubble,
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.chatMessageText,
-                      msg.role === 'user' && styles.userMessageText,
-                    ]}
-                  >
+                  <Text style={[styles.modalBubbleText, msg.role === 'user' && { color: '#fff' }]}>
                     {msg.content}
                   </Text>
                 </View>
               ))}
+            </ScrollView>
+            
+            <View style={styles.modalInputContainer}>
+              <TextInput
+                style={styles.modalInput}
+                placeholder={t.searchPlaceholder}
+                placeholderTextColor={COULEURS.texteSecondaire}
+                value={recherche}
+                onChangeText={setRecherche}
+                onSubmitEditing={() => {
+                  rechercherIA();
+                }}
+              />
+              <TouchableOpacity style={styles.modalSendBtn} onPress={rechercherIA}>
+                <Ionicons name="send" size={20} color="#fff" />
+              </TouchableOpacity>
             </View>
-          )}
-
-          {/* Places Results */}
-          {places.length > 0 && (
-            <View style={styles.resultsContainer}>
-              <Text style={styles.sectionTitle}>{t.results}</Text>
-              {places.map((place) => (
-                <TouchableOpacity
-                  key={place.id}
-                  style={[
-                    styles.placeCard,
-                    selectedPlace?.id === place.id && styles.placeCardSelected,
-                  ]}
-                  onPress={() => getDirections(place)}
-                >
-                  <View style={styles.placeInfo}>
-                    <Ionicons name="location-outline" size={24} color="#4A90D9" />
-                    <View style={styles.placeDetails}>
-                      <Text style={styles.placeName}>{place.name}</Text>
-                      <Text style={styles.placeAddress} numberOfLines={2}>
-                        {place.display_name}
-                      </Text>
-                      {place.distance && (
-                        <Text style={styles.placeDistance}>
-                          {formatDistance(place.distance)}
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                  <View style={styles.placeActions}>
-                    <TouchableOpacity
-                      style={styles.actionButton}
-                      onPress={() => addToFavorites(place)}
-                    >
-                      <Ionicons name="heart-outline" size={20} color="#E74C3C" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.goButton]}
-                      onPress={() => getDirections(place)}
-                    >
-                      <Ionicons name="navigate" size={20} color="#fff" />
-                    </TouchableOpacity>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-
-          {/* Directions avec Navigation Vocale */}
-          {directions && selectedPlace && (
-            <View style={styles.directionsContainer}>
-              {/* En-tête des directions */}
-              <View style={styles.directionsHeader}>
-                <Text style={styles.sectionTitle}>{t.routeTo} {selectedPlace.name}</Text>
-                <View style={styles.directionsSummary}>
-                  <View style={styles.summaryItem}>
-                    <Ionicons name="time-outline" size={20} color="#4A90D9" />
-                    <Text style={styles.summaryText}>{formatDuration(directions.duration)}</Text>
-                  </View>
-                  <View style={styles.summaryItem}>
-                    <Ionicons name="map-outline" size={20} color="#4A90D9" />
-                    <Text style={styles.summaryText}>{formatDistance(directions.distance)}</Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Contrôles de Navigation Vocale */}
-              <View style={styles.voiceControlsContainer}>
-                {/* Bouton Activer/Désactiver la voix */}
-                <TouchableOpacity
-                  style={[
-                    styles.voiceToggleButton,
-                    voiceEnabled && styles.voiceToggleButtonActive
-                  ]}
-                  onPress={basculerVoix}
-                >
-                  <Ionicons 
-                    name={voiceEnabled ? "volume-high" : "volume-mute"} 
-                    size={20} 
-                    color={voiceEnabled ? "#fff" : "#666"} 
-                  />
-                  <Text style={[
-                    styles.voiceToggleText,
-                    voiceEnabled && styles.voiceToggleTextActive
-                  ]}>
-                    {voiceEnabled ? t.voiceEnabled : t.voiceDisabled}
-                  </Text>
-                </TouchableOpacity>
-
-                {/* Boutons de navigation */}
-                {!isNavigating ? (
-                  <TouchableOpacity
-                    style={styles.startNavigationButton}
-                    onPress={demarrerNavigation}
-                  >
-                    <Ionicons name="play" size={20} color="#fff" />
-                    <Text style={styles.startNavigationText}>{t.startNavigation}</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.navigationActiveControls}>
-                    <TouchableOpacity
-                      style={styles.stopNavigationButton}
-                      onPress={arreterNavigation}
-                    >
-                      <Ionicons name="stop" size={20} color="#fff" />
-                      <Text style={styles.stopNavigationText}>{t.stopNavigation}</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-
-              {/* Indicateur de navigation en cours */}
-              {isNavigating && (
-                <View style={styles.navigationStatusContainer}>
-                  <View style={styles.navigationStatusHeader}>
-                    <Ionicons 
-                      name={isSpeaking ? "volume-high" : "navigate"} 
-                      size={24} 
-                      color="#4A90D9" 
-                    />
-                    <Text style={styles.navigationStatusText}>
-                      {language === 'fr' 
-                        ? `Étape ${currentStepIndex + 1} sur ${directions.steps.length}`
-                        : `Step ${currentStepIndex + 1} of ${directions.steps.length}`
-                      }
-                    </Text>
-                  </View>
-                  
-                  {/* Instruction actuelle en grand */}
-                  {directions.steps[currentStepIndex] && (
-                    <View style={styles.currentInstructionContainer}>
-                      <Text style={styles.currentInstructionText}>
-                        {directions.steps[currentStepIndex].instruction}
-                      </Text>
-                      <Text style={styles.currentInstructionDistance}>
-                        {formatDistance(directions.steps[currentStepIndex].distance)}
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* Boutons de contrôle */}
-                  <View style={styles.navigationControlButtons}>
-                    <TouchableOpacity
-                      style={styles.navControlButton}
-                      onPress={relireInstruction}
-                    >
-                      <Ionicons name="refresh" size={24} color="#4A90D9" />
-                      <Text style={styles.navControlButtonText}>
-                        {language === 'fr' ? 'Relire' : 'Repeat'}
-                      </Text>
-                    </TouchableOpacity>
-                    
-                    <TouchableOpacity
-                      style={[styles.navControlButton, styles.navControlButtonPrimary]}
-                      onPress={etapeSuivante}
-                    >
-                      <Ionicons name="arrow-forward" size={24} color="#fff" />
-                      <Text style={[styles.navControlButtonText, { color: '#fff' }]}>
-                        {language === 'fr' ? 'Suivant' : 'Next'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-              
-              {/* Liste des étapes */}
-              <View style={styles.stepsContainer}>
-                {directions.steps.map((step, index) => (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={[
-                      styles.stepItem,
-                      isNavigating && index === currentStepIndex && styles.stepItemActive
-                    ]}
-                    onPress={() => {
-                      if (isNavigating) {
-                        setCurrentStepIndex(index);
-                        lireInstruction(index);
-                      }
-                    }}
-                  >
-                    <View style={styles.stepIndicator}>
-                      <View style={[
-                        styles.stepDot,
-                        isNavigating && index === currentStepIndex && styles.stepDotActive
-                      ]} />
-                      {index < directions.steps.length - 1 && <View style={styles.stepLine} />}
-                    </View>
-                    <View style={styles.stepContent}>
-                      <Text style={[
-                        styles.stepInstruction,
-                        isNavigating && index === currentStepIndex && styles.stepInstructionActive
-                      ]}>
-                        {step.instruction}
-                      </Text>
-                      <Text style={styles.stepDistance}>
-                        {formatDistance(step.distance)} • {formatDuration(step.duration)}
-                      </Text>
-                    </View>
-                    {isNavigating && index === currentStepIndex && (
-                      <Ionicons name="volume-high" size={20} color="#4A90D9" />
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
-          {/* Favorites */}
-          {favorites.length > 0 && !directions && (
-            <View style={styles.favoritesContainer}>
-              <Text style={styles.sectionTitle}>{t.favorites}</Text>
-              {favorites.map((fav) => (
-                <TouchableOpacity
-                  key={fav.id}
-                  style={styles.favoriteCard}
-                  onPress={() => getDirections(fav)}
-                >
-                  <View style={styles.favoriteInfo}>
-                    <Ionicons name="heart" size={20} color="#E74C3C" />
-                    <Text style={styles.favoriteName}>{fav.name}</Text>
-                  </View>
-                  <TouchableOpacity onPress={() => removeFromFavorites(fav.id)}>
-                    <Ionicons name="close-circle-outline" size={22} color="#999" />
-                  </TouchableOpacity>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-
-          {/* Empty State */}
-          {!isLoading && places.length === 0 && !directions && chatMessages.length === 0 && (
-            <View style={styles.emptyState}>
-              <View style={styles.aiIconContainer}>
-                <Ionicons name="sparkles" size={48} color="#4A90D9" />
-              </View>
-              <Text style={styles.emptyStateTitle}>{t.aiTitle}</Text>
-              <Text style={styles.emptyStateText}>
-                {t.aiSubtitle}
-              </Text>
-              <View style={styles.examplesContainer}>
-                <Text style={styles.examplesTitle}>{t.trySaying}</Text>
-                <View style={styles.exampleRow}>
-                  <Ionicons name="restaurant-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>{t.example1}</Text>
-                </View>
-                <View style={styles.exampleRow}>
-                  <Ionicons name="medkit-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>{t.example2}</Text>
-                </View>
-                <View style={styles.exampleRow}>
-                  <Ionicons name="cafe-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>{t.example3}</Text>
-                </View>
-                <View style={styles.exampleRow}>
-                  <Ionicons name="bus-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>{t.example4}</Text>
-                </View>
-                <View style={styles.exampleRow}>
-                  <Ionicons name="bed-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>{t.example5}</Text>
-                </View>
-              </View>
-              <View style={styles.aiFeatures}>
-                <View style={styles.featureItem}>
-                  <Ionicons name="language-outline" size={20} color="#666" />
-                  <Text style={styles.featureText}>{t.languages}</Text>
-                </View>
-                <View style={styles.featureItem}>
-                  <Ionicons name="locate-outline" size={20} color="#666" />
-                  <Text style={styles.featureText}>{t.locationAware}</Text>
-                </View>
-              </View>
-            </View>
-          )}
-
-          {/* Loading */}
-          {isLoading && (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#4A90D9" />
-              <Text style={styles.loadingText}>{t.searching}</Text>
-            </View>
-          )}
-
-          <View style={styles.bottomSpacer} />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
 
+// === STYLES ===
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7FA',
+    backgroundColor: COULEURS.fondPrincipal,
+  },
+  safeArea: {
+    flex: 1,
   },
   keyboardView: {
     flex: 1,
   },
+  
+  // En-tête
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#E8E8E8',
+    borderBottomColor: COULEURS.bordure,
   },
   logoContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+  },
+  logoIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COULEURS.fondSecondaire,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   logoText: {
     fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-    marginLeft: 8,
+    fontWeight: '700',
+    color: COULEURS.textePrincipal,
   },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  sloganText: {
+    fontSize: 12,
+    color: COULEURS.texteSecondaire,
   },
-  languageButton: {
+  languageBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: COULEURS.fondSecondaire,
     gap: 4,
   },
   languageText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#4A90D9',
+    color: COULEURS.violet,
   },
-  locationButton: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: '#F0F7FF',
-  },
-  searchContainer: {
+
+  // Recherche
+  searchSection: {
     flexDirection: 'row',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#fff',
     gap: 10,
   },
-  searchInputContainer: {
+  searchContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COULEURS.fondSecondaire,
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 48,
-  },
-  searchIcon: {
-    marginRight: 8,
+    gap: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
-    color: '#333',
+    fontSize: 15,
+    color: COULEURS.textePrincipal,
   },
-  searchButton: {
+  searchBtn: {
     width: 48,
     height: 48,
-    backgroundColor: '#4A90D9',
+    backgroundColor: COULEURS.violet,
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  suggestionsContainer: {
+
+  // Modes spéciaux
+  modesContainer: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E8E8E8',
+    paddingBottom: 12,
   },
-  suggestionChip: {
+  modeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: COULEURS.fondSecondaire,
     borderRadius: 20,
     marginRight: 8,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
   },
-  suggestionText: {
-    color: '#4A90D9',
-    fontSize: 14,
+  modeText: {
+    color: COULEURS.textePrincipal,
+    fontSize: 13,
     fontWeight: '500',
   },
-  transportContainer: {
+
+  // Transport
+  transportSection: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E8E8E8',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    gap: 12,
   },
-  transportButton: {
+  transportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COULEURS.fondSecondaire,
     gap: 6,
   },
-  transportButtonActive: {
-    backgroundColor: '#4A90D9',
+  transportBtnActive: {
+    backgroundColor: COULEURS.violet,
   },
-  transportLabel: {
-    fontSize: 14,
-    color: '#666',
+  transportText: {
+    fontSize: 13,
+    color: COULEURS.texteSecondaire,
     fontWeight: '500',
   },
-  transportLabelActive: {
+  transportTextActive: {
     color: '#fff',
   },
+
+  // Contenu principal
   mainContent: {
     flex: 1,
   },
-  locationStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    backgroundColor: '#F0F7FF',
+
+  // Chat
+  chatSection: {
     margin: 16,
-    marginBottom: 8,
-    borderRadius: 8,
-    gap: 8,
-  },
-  locationText: {
-    fontSize: 12,
-    color: '#666',
-  },
-  chatContainer: {
-    margin: 16,
-    marginTop: 8,
-    backgroundColor: '#fff',
+    backgroundColor: COULEURS.fondSecondaire,
     borderRadius: 12,
     padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
   chatHeader: {
     flexDirection: 'row',
@@ -1173,423 +1015,472 @@ const styles = StyleSheet.create({
   },
   chatTitle: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: COULEURS.textePrincipal,
   },
-  chatMessage: {
+  chatBubble: {
+    maxWidth: '85%',
     marginVertical: 4,
     padding: 12,
     borderRadius: 12,
-    maxWidth: '85%',
   },
-  userMessage: {
-    backgroundColor: '#4A90D9',
+  userBubble: {
+    backgroundColor: COULEURS.violet,
     alignSelf: 'flex-end',
     borderBottomRightRadius: 4,
   },
-  assistantMessage: {
-    backgroundColor: '#F5F5F5',
+  aiBubble: {
+    backgroundColor: COULEURS.fondCarte,
     alignSelf: 'flex-start',
     borderBottomLeftRadius: 4,
   },
-  chatMessageText: {
+  chatText: {
     fontSize: 14,
-    color: '#333',
+    color: COULEURS.textePrincipal,
     lineHeight: 20,
   },
-  userMessageText: {
+  userText: {
     color: '#fff',
   },
-  resultsContainer: {
+
+  // Résultats
+  resultsSection: {
     margin: 16,
     marginTop: 8,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: COULEURS.textePrincipal,
     marginBottom: 12,
   },
   placeCard: {
-    backgroundColor: '#fff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COULEURS.fondSecondaire,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
   },
   placeCardSelected: {
+    borderColor: COULEURS.violet,
     borderWidth: 2,
-    borderColor: '#4A90D9',
+  },
+  placeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: COULEURS.fondCarte,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   placeInfo: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  placeDetails: {
     flex: 1,
   },
   placeName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
-    color: '#333',
-    marginBottom: 4,
+    color: COULEURS.textePrincipal,
+    marginBottom: 2,
   },
   placeAddress: {
-    fontSize: 13,
-    color: '#666',
-    lineHeight: 18,
+    fontSize: 12,
+    color: COULEURS.texteSecondaire,
   },
   placeDistance: {
-    fontSize: 14,
-    color: '#4A90D9',
+    fontSize: 13,
+    color: COULEURS.violet,
     fontWeight: '500',
     marginTop: 4,
   },
   placeActions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 12,
     gap: 8,
   },
-  actionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F5F5F5',
+  actionBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COULEURS.fondCarte,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  goButton: {
-    backgroundColor: '#4A90D9',
+  goBtn: {
+    backgroundColor: COULEURS.violet,
   },
-  directionsContainer: {
+
+  // Directions
+  directionsSection: {
     margin: 16,
     marginTop: 8,
-    backgroundColor: '#fff',
+    backgroundColor: COULEURS.fondSecondaire,
     borderRadius: 12,
     padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
   directionsHeader: {
-    marginBottom: 16,
+    marginBottom: 12,
   },
   directionsSummary: {
     flexDirection: 'row',
-    marginTop: 12,
-    gap: 24,
+    marginTop: 8,
+    gap: 20,
   },
   summaryItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   summaryText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  stepsContainer: {
-    marginTop: 8,
-  },
-  stepItem: {
-    flexDirection: 'row',
-    minHeight: 60,
-  },
-  stepIndicator: {
-    width: 24,
-    alignItems: 'center',
-  },
-  stepDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#4A90D9',
-  },
-  stepLine: {
-    flex: 1,
-    width: 2,
-    backgroundColor: '#E0E0E0',
-    marginVertical: 4,
-  },
-  stepContent: {
-    flex: 1,
-    paddingLeft: 12,
-    paddingBottom: 16,
-  },
-  stepInstruction: {
     fontSize: 15,
-    color: '#333',
-    lineHeight: 22,
-  },
-  stepDistance: {
-    fontSize: 13,
-    color: '#999',
-    marginTop: 4,
-  },
-  // Styles pour l'étape active
-  stepItemActive: {
-    backgroundColor: '#F0F7FF',
-    borderRadius: 8,
-    marginHorizontal: -8,
-    paddingHorizontal: 8,
-  },
-  stepDotActive: {
-    backgroundColor: '#27AE60',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-  },
-  stepInstructionActive: {
-    color: '#4A90D9',
     fontWeight: '600',
+    color: COULEURS.textePrincipal,
   },
-  // Styles pour les contrôles de navigation vocale
-  voiceControlsContainer: {
+  
+  // Contrôles vocaux
+  voiceControls: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#E8E8E8',
+    borderTopColor: COULEURS.bordure,
   },
-  voiceToggleButton: {
+  voiceToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COULEURS.fondCarte,
     gap: 6,
   },
-  voiceToggleButtonActive: {
-    backgroundColor: '#4A90D9',
+  voiceToggleActive: {
+    backgroundColor: COULEURS.violet,
   },
   voiceToggleText: {
     fontSize: 12,
-    color: '#666',
+    color: COULEURS.texteSecondaire,
     fontWeight: '500',
   },
-  voiceToggleTextActive: {
-    color: '#fff',
-  },
-  startNavigationButton: {
+  startNavBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#27AE60',
+    backgroundColor: COULEURS.vert,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    gap: 8,
+    gap: 6,
   },
-  startNavigationText: {
+  startNavText: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
   },
-  navigationActiveControls: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  stopNavigationButton: {
+  stopNavBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E74C3C',
+    backgroundColor: COULEURS.rouge,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    gap: 8,
+    gap: 6,
   },
-  stopNavigationText: {
+  stopNavText: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
   },
-  navigationStatusContainer: {
-    backgroundColor: '#F0F7FF',
+
+  // Étape actuelle
+  currentStepCard: {
+    backgroundColor: COULEURS.fondCarte,
     borderRadius: 12,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 12,
   },
-  navigationStatusHeader: {
+  currentStepHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
+    gap: 8,
+    marginBottom: 8,
   },
-  navigationStatusText: {
-    fontSize: 14,
-    color: '#4A90D9',
+  currentStepNum: {
+    fontSize: 13,
+    color: COULEURS.violet,
     fontWeight: '600',
   },
-  currentInstructionContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 12,
-  },
-  currentInstructionText: {
+  currentStepText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#333',
+    color: COULEURS.textePrincipal,
     lineHeight: 26,
   },
-  currentInstructionDistance: {
+  currentStepDistance: {
     fontSize: 16,
-    color: '#4A90D9',
+    color: COULEURS.violet,
     fontWeight: '500',
     marginTop: 8,
   },
-  navigationControlButtons: {
+  navControlBtns: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 16,
+    gap: 12,
+    marginTop: 16,
   },
-  navControlButton: {
+  navCtrlBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 25,
-    backgroundColor: '#fff',
-    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: COULEURS.fondSecondaire,
+    gap: 6,
     borderWidth: 1,
-    borderColor: '#4A90D9',
+    borderColor: COULEURS.violet,
   },
-  navControlButtonPrimary: {
-    backgroundColor: '#4A90D9',
-    borderColor: '#4A90D9',
+  navCtrlBtnPrimary: {
+    backgroundColor: COULEURS.violet,
+    borderColor: COULEURS.violet,
   },
-  navControlButtonText: {
-    fontSize: 14,
-    color: '#4A90D9',
+  navCtrlText: {
+    fontSize: 13,
+    color: COULEURS.violet,
     fontWeight: '600',
   },
-  favoritesContainer: {
+
+  // Étapes
+  stepsContainer: {
+    marginTop: 8,
+  },
+  stepItem: {
+    flexDirection: 'row',
+    minHeight: 50,
+    paddingVertical: 4,
+  },
+  stepItemActive: {
+    backgroundColor: COULEURS.fondCarte,
+    borderRadius: 8,
+    marginHorizontal: -8,
+    paddingHorizontal: 8,
+  },
+  stepIndicator: {
+    width: 20,
+    alignItems: 'center',
+  },
+  stepDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COULEURS.violet,
+  },
+  stepDotActive: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: COULEURS.vert,
+  },
+  stepLine: {
+    flex: 1,
+    width: 2,
+    backgroundColor: COULEURS.bordure,
+    marginVertical: 4,
+  },
+  stepContent: {
+    flex: 1,
+    paddingLeft: 10,
+    paddingBottom: 12,
+  },
+  stepInstruction: {
+    fontSize: 14,
+    color: COULEURS.textePrincipal,
+    lineHeight: 20,
+  },
+  stepInstructionActive: {
+    color: COULEURS.violet,
+    fontWeight: '600',
+  },
+  stepDistance: {
+    fontSize: 12,
+    color: COULEURS.texteSecondaire,
+    marginTop: 2,
+  },
+
+  // Favoris
+  favoritesSection: {
     margin: 16,
     marginTop: 8,
   },
   favoriteCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#fff',
+    backgroundColor: COULEURS.fondSecondaire,
     borderRadius: 12,
-    padding: 16,
+    padding: 14,
     marginBottom: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  favoriteInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
+    gap: 10,
   },
   favoriteName: {
-    fontSize: 15,
-    color: '#333',
+    flex: 1,
+    fontSize: 14,
+    color: COULEURS.textePrincipal,
     fontWeight: '500',
   },
+
+  // État vide
   emptyState: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 32,
+    paddingVertical: 40,
     paddingHorizontal: 24,
   },
-  aiIconContainer: {
+  emptyIcon: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: COULEURS.fondSecondaire,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 16,
   },
-  emptyStateTitle: {
+  emptyTitle: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#333',
-    marginTop: 12,
+    color: COULEURS.textePrincipal,
     marginBottom: 8,
   },
-  emptyStateText: {
-    fontSize: 15,
-    color: '#666',
-    textAlign: 'center',
-    lineHeight: 22,
+  emptySubtitle: {
+    fontSize: 14,
+    color: COULEURS.texteSecondaire,
+    marginBottom: 24,
   },
-  examplesContainer: {
-    marginTop: 24,
-    alignItems: 'flex-start',
+  examplesCard: {
     width: '100%',
-    backgroundColor: '#fff',
-    borderRadius: 16,
+    backgroundColor: COULEURS.fondSecondaire,
+    borderRadius: 12,
     padding: 16,
   },
   examplesTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#4A90D9',
+    color: COULEURS.violet,
     marginBottom: 12,
   },
   exampleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-    width: '100%',
+    borderBottomColor: COULEURS.bordure,
   },
   exampleText: {
     fontSize: 14,
-    color: '#555',
-    flex: 1,
+    color: COULEURS.textePrincipal,
   },
-  aiFeatures: {
-    flexDirection: 'row',
-    marginTop: 20,
-    gap: 20,
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#F5F5F5',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  featureText: {
-    fontSize: 12,
-    color: '#666',
-    fontWeight: '500',
-  },
+
+  // Chargement
   loadingContainer: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 48,
+    paddingVertical: 40,
   },
   loadingText: {
     marginTop: 12,
-    fontSize: 15,
-    color: '#666',
+    fontSize: 14,
+    color: COULEURS.texteSecondaire,
   },
+
+  // Espace bas
   bottomSpacer: {
-    height: 32,
+    height: 80,
+  },
+
+  // Bouton flottant
+  floatingBtn: {
+    position: 'absolute',
+    bottom: 24,
+    right: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COULEURS.violet,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 8,
+    shadowColor: COULEURS.violet,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+
+  // Modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: COULEURS.fondPrincipal,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    height: height * 0.7,
+    padding: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COULEURS.textePrincipal,
+  },
+  modalChat: {
+    flex: 1,
+    marginBottom: 12,
+  },
+  modalBubble: {
+    maxWidth: '85%',
+    marginVertical: 4,
+    padding: 12,
+    borderRadius: 12,
+  },
+  modalUserBubble: {
+    backgroundColor: COULEURS.violet,
+    alignSelf: 'flex-end',
+  },
+  modalAiBubble: {
+    backgroundColor: COULEURS.fondSecondaire,
+    alignSelf: 'flex-start',
+  },
+  modalBubbleText: {
+    fontSize: 14,
+    color: COULEURS.textePrincipal,
+  },
+  modalInputContainer: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modalInput: {
+    flex: 1,
+    backgroundColor: COULEURS.fondSecondaire,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    color: COULEURS.textePrincipal,
+    fontSize: 15,
+  },
+  modalSendBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: COULEURS.violet,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
