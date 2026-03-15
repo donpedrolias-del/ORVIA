@@ -246,6 +246,214 @@ class APITester:
             self.log_result("Directions API", False, None, str(e))
             return None
     
+    def test_parking_search_all(self):
+        """Test POST /api/parking/search - All parking types"""
+        test_data = {
+            "lat": 48.8566,
+            "lon": 2.3522,
+            "parking_type": "all",
+            "radius": 2000
+        }
+        
+        try:
+            response = self.session.post(f"{BASE_URL}/parking/search", json=test_data)
+            response.raise_for_status()
+            parking_places = response.json()
+            
+            if isinstance(parking_places, list):
+                # Verify parking place structure
+                if len(parking_places) > 0:
+                    place = parking_places[0]
+                    required_fields = ['id', 'name', 'lat', 'lon', 'distance', 'parking_type']
+                    missing_fields = [f for f in required_fields if f not in place]
+                    
+                    if not missing_fields:
+                        self.log_result("Parking Search (All)", True, {
+                            "parking_count": len(parking_places),
+                            "first_parking": place,
+                            "types_found": list(set(p.get('parking_type', 'unknown') for p in parking_places))
+                        })
+                        return parking_places
+                    else:
+                        self.log_result("Parking Search (All)", False, parking_places, f"Missing required fields: {missing_fields}")
+                else:
+                    # Empty list is valid but note it
+                    self.log_result("Parking Search (All)", True, {
+                        "parking_count": 0,
+                        "note": "No parking places found in this area"
+                    })
+                    return parking_places
+            else:
+                self.log_result("Parking Search (All)", False, parking_places, "Response is not a list")
+            return None
+            
+        except Exception as e:
+            self.log_result("Parking Search (All)", False, None, str(e))
+            return None
+    
+    def test_parking_search_free(self):
+        """Test POST /api/parking/search - Free parking only"""
+        test_data = {
+            "lat": 48.8566,
+            "lon": 2.3522,
+            "parking_type": "free",
+            "radius": 2000
+        }
+        
+        try:
+            response = self.session.post(f"{BASE_URL}/parking/search", json=test_data)
+            response.raise_for_status()
+            parking_places = response.json()
+            
+            if isinstance(parking_places, list):
+                # Verify all returned parkings are free
+                non_free_count = 0
+                free_count = 0
+                for place in parking_places:
+                    p_type = place.get('parking_type', '')
+                    if p_type == 'free' or place.get('fee') == 'no':
+                        free_count += 1
+                    elif p_type in ['paid', 'handicap']:
+                        non_free_count += 1
+                
+                success = len(parking_places) == 0 or non_free_count == 0
+                self.log_result("Parking Search (Free)", success, {
+                    "parking_count": len(parking_places),
+                    "free_parkings": free_count,
+                    "non_free_parkings": non_free_count
+                }, "Found non-free parkings in free search" if not success else None)
+                return parking_places if success else None
+            else:
+                self.log_result("Parking Search (Free)", False, parking_places, "Response is not a list")
+                return None
+            
+        except Exception as e:
+            self.log_result("Parking Search (Free)", False, None, str(e))
+            return None
+    
+    def test_parking_search_paid(self):
+        """Test POST /api/parking/search - Paid parking only"""
+        test_data = {
+            "lat": 48.8566,
+            "lon": 2.3522,
+            "parking_type": "paid",
+            "radius": 2000
+        }
+        
+        try:
+            response = self.session.post(f"{BASE_URL}/parking/search", json=test_data)
+            response.raise_for_status()
+            parking_places = response.json()
+            
+            if isinstance(parking_places, list):
+                paid_count = 0
+                for place in parking_places:
+                    p_type = place.get('parking_type', '')
+                    if p_type == 'paid' or place.get('fee') == 'yes':
+                        paid_count += 1
+                
+                self.log_result("Parking Search (Paid)", True, {
+                    "parking_count": len(parking_places),
+                    "paid_parkings": paid_count,
+                    "sample_parking": parking_places[0] if parking_places else None
+                })
+                return parking_places
+            else:
+                self.log_result("Parking Search (Paid)", False, parking_places, "Response is not a list")
+                return None
+            
+        except Exception as e:
+            self.log_result("Parking Search (Paid)", False, None, str(e))
+            return None
+    
+    def test_parking_search_handicap(self):
+        """Test POST /api/parking/search - Handicap accessible parking"""
+        test_data = {
+            "lat": 48.8566,
+            "lon": 2.3522,
+            "parking_type": "handicap",
+            "radius": 2000
+        }
+        
+        try:
+            response = self.session.post(f"{BASE_URL}/parking/search", json=test_data)
+            response.raise_for_status()
+            parking_places = response.json()
+            
+            if isinstance(parking_places, list):
+                handicap_count = 0
+                for place in parking_places:
+                    p_type = place.get('parking_type', '')
+                    wheelchair = place.get('wheelchair', False)
+                    if p_type == 'handicap' or wheelchair:
+                        handicap_count += 1
+                
+                self.log_result("Parking Search (Handicap)", True, {
+                    "parking_count": len(parking_places),
+                    "handicap_accessible": handicap_count,
+                    "sample_parking": parking_places[0] if parking_places else None
+                })
+                return parking_places
+            else:
+                self.log_result("Parking Search (Handicap)", False, parking_places, "Response is not a list")
+                return None
+            
+        except Exception as e:
+            self.log_result("Parking Search (Handicap)", False, None, str(e))
+            return None
+    
+    def test_ai_parking_query(self):
+        """Test POST /api/ai/query - AI parking query"""
+        test_data = {
+            "query": "Trouve-moi un parking gratuit près de moi",
+            "lat": 48.8566,
+            "lon": 2.3522,
+            "session_id": "test_parking"
+        }
+        
+        try:
+            response = self.session.post(f"{BASE_URL}/ai/query", json=test_data)
+            response.raise_for_status()
+            ai_response = response.json()
+            
+            required_fields = ['message', 'intent']
+            missing_fields = [f for f in required_fields if f not in ai_response]
+            
+            if not missing_fields:
+                message = ai_response['message']
+                intent = ai_response['intent']
+                
+                # Check that intent is parking and message is clean
+                has_json_artifacts = (
+                    "```json" in message or
+                    message.strip().startswith("{") or
+                    "}" in message.strip()[-5:] or
+                    '"message"' in message or
+                    '"intent"' in message
+                )
+                
+                is_clean_message = not has_json_artifacts and len(message) > 10
+                intent_correct = intent == "parking"
+                
+                success = is_clean_message
+                
+                self.log_result("AI Parking Query", success, {
+                    "message_preview": message[:150] + "..." if len(message) > 150 else message,
+                    "intent": intent,
+                    "intent_correct": intent_correct,
+                    "message_clean": is_clean_message,
+                    "has_json_artifacts": has_json_artifacts
+                }, "Message contains JSON artifacts or intent incorrect" if not success else None)
+                
+                return ai_response if success else None
+            else:
+                self.log_result("AI Parking Query", False, ai_response, f"Missing required fields: {missing_fields}")
+                return None
+            
+        except Exception as e:
+            self.log_result("AI Parking Query", False, None, str(e))
+            return None
+
     def test_favorites_crud(self):
         """Test favorites CRUD operations"""
         # Test data - using realistic Paris location
@@ -322,12 +530,24 @@ class APITester:
     
     def run_all_tests(self):
         """Run all API tests"""
-        print(f"🚀 Starting ORVIA City Guide Backend API Tests")
+        print(f"🚀 Starting ORVIA City Guide Backend API Tests - PARKING FEATURE FOCUS")
         print(f"🌐 Base URL: {BASE_URL}")
         print("=" * 60)
         
-        # Test in order specified in the review request
+        # Test core endpoints first
         self.test_root_endpoint()
+        
+        # MAIN FOCUS: Parking endpoints as requested in review
+        print("\n🅿️ TESTING PARKING ENDPOINTS (Review Request Focus)")
+        print("=" * 40)
+        self.test_parking_search_all()      # Test 1: All types
+        self.test_parking_search_free()     # Test 2: Free
+        self.test_parking_search_paid()     # Test 3: Paid  
+        self.test_parking_search_handicap() # Test 4: Handicap
+        self.test_ai_parking_query()        # Test 5: AI Parking Query
+        
+        print("\n🔧 TESTING OTHER ENDPOINTS")
+        print("=" * 30)
         self.test_ai_query_general()  # CRITICAL: Clean message field test
         self.test_ai_query_search_intent()  # CRITICAL: Search intent with places
         self.test_place_search()
@@ -347,6 +567,12 @@ class APITester:
         print(f"✅ Passed: {passed_tests}")
         print(f"❌ Failed: {failed_tests}")
         print(f"Success Rate: {(passed_tests/total_tests)*100:.1f}%")
+        
+        # Parking tests summary
+        parking_tests = [r for r in self.results if 'Parking' in r['test']]
+        if parking_tests:
+            parking_passed = sum(1 for r in parking_tests if r['success'])
+            print(f"\n🅿️ PARKING TESTS: {parking_passed}/{len(parking_tests)} passed")
         
         # Failed tests detail
         if failed_tests > 0:

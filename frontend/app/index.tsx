@@ -30,6 +30,7 @@ import DirectionsPanel from '../src/components/DirectionsPanel';
 import FavoritesSection from '../src/components/FavoritesSection';
 import EmptyState from '../src/components/EmptyState';
 import ChatModal from '../src/components/ChatModal';
+import ParkingSection, { ParkingResult } from '../src/components/ParkingSection';
 
 // === Constantes ===
 import { COULEURS } from '../src/constants/colors';
@@ -76,6 +77,9 @@ export default function Index() {
 
   // UI
   const [modalChatVisible, setModalChatVisible] = useState(false);
+  const [showParking, setShowParking] = useState(false);
+  const [parkingResults, setParkingResults] = useState<ParkingResult[]>([]);
+  const [parkingLoading, setParkingLoading] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   // === INITIALISATION ===
@@ -386,6 +390,33 @@ export default function Index() {
     [rechercherIA],
   );
 
+  // Handler pour la recherche de parkings (via API dédiée)
+  const handleSearchParking = useCallback(
+    async (parkingType: string) => {
+      if (!localisation) {
+        Alert.alert(t.error, t.positionUnavailable);
+        return;
+      }
+      setParkingLoading(true);
+      setShowParking(true);
+      try {
+        const response = await axios.post(`${API_URL}/api/parking/search`, {
+          lat: localisation.coords.latitude,
+          lon: localisation.coords.longitude,
+          parking_type: parkingType,
+          radius: 2000,
+        });
+        setParkingResults(response.data);
+      } catch (e) {
+        console.error('Erreur recherche parking:', e);
+        setParkingResults([]);
+      } finally {
+        setParkingLoading(false);
+      }
+    },
+    [localisation, t],
+  );
+
   // Handler pour les exemples
   const handleSelectExample = useCallback(
     (text: string) => {
@@ -455,6 +486,16 @@ export default function Index() {
               sectionTitle={t.results}
               onSelectLieu={obtenirItineraire}
               onAjouterFavori={ajouterFavori}
+            />
+
+            {/* Section Parking */}
+            <ParkingSection
+              langue={langue}
+              onSelectMode={handleSelectMode}
+              onSearchParking={handleSearchParking}
+              parkingResults={parkingResults}
+              chargement={parkingLoading}
+              onNavigate={obtenirItineraire}
             />
 
             {/* Itinéraire */}

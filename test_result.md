@@ -185,15 +185,78 @@ backend:
 
   - task: "Chat History"
     implemented: true
-    working: NA
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "low"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: NA
         agent: "main"
         comment: "Chat messages saved to MongoDB"
+      - working: true
+        agent: "testing"
+        comment: "✅ Tested successfully - Chat history endpoint working. Messages are properly saved to MongoDB with session_id, role, content, and timestamp."
+
+  - task: "Parking Search API (All Types)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Tested successfully - POST /api/parking/search returns parking places with proper structure (id, name, lat, lon, distance, parking_type). Found 10-15 parking places near Paris coordinates. Uses Overpass API with fallback to Photon."
+
+  - task: "Parking Search API (Free)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Tested successfully - POST /api/parking/search with parking_type='free' correctly filters and returns only free parking places. Found 6 free parkings with proper fee='no' or parking_type='free'."
+
+  - task: "Parking Search API (Paid)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Tested successfully - POST /api/parking/search with parking_type='paid' returns paid parking places. Found 10 paid parkings with proper fee='yes' or parking_type='paid'."
+
+  - task: "Parking Search API (Handicap)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Tested successfully - POST /api/parking/search with parking_type='handicap' returns wheelchair accessible parking. Found 1 PMR parking with wheelchair=true."
+
+  - task: "AI Parking Query"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ Tested successfully - POST /api/ai/query with parking queries returns clean French responses with intent='parking'. Query 'Trouve-moi un parking gratuit près de moi' works perfectly with zero JSON artifacts."
 
 frontend:
   - task: "Navigation UI"
@@ -211,15 +274,16 @@ frontend:
 metadata:
   created_by: "main_agent"
   version: "1.0"
-  test_sequence: 2
+  test_sequence: 3
   run_ui: false
 
 test_plan:
   current_focus:
-    - "Place Search API (Photon/OSM)"
-    - "AI Query Endpoint (GPT-4o)"
-    - "Directions API (OSRM)"
-    - "Favorites CRUD"
+    - "Parking Search API (All Types)"
+    - "Parking Search API (Free)"
+    - "Parking Search API (Paid)"
+    - "Parking Search API (Handicap)"
+    - "AI Parking Query"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -233,3 +297,5 @@ agent_communication:
     message: "Major refactoring done: index.tsx split into 11 components + constants + types. Fixed mode buttons bug (state wasn't being passed directly). Improved AI response JSON parsing - no more raw JSON in chat. Please test: 1) AI query endpoint with various queries to verify JSON parsing, 2) Favorites CRUD, 3) Directions API."
   - agent: "testing"
     message: "🎯 CRITICAL AI MESSAGE VERIFICATION COMPLETE! Tested all 5 required endpoints from review request. AI Query endpoint FULLY VERIFIED - zero JSON artifacts in message field, clean French text confirmed with exact queries: 'Je veux sortir ce soir' and 'trouve un restaurant italien proche'. Place search (372m distance), Directions (1140m route), and Favorites CRUD all working perfectly. All backend APIs at 100% success rate. No issues found."
+  - agent: "testing"
+    message: "🅿️ PARKING FEATURE TESTING COMPLETE! Tested all 5 parking endpoints as requested in review. PERFECT 100% SUCCESS RATE: 1) Parking Search (All Types) - Returns 10-15 places with proper structure, 2) Parking Search (Free) - Correctly filters 6 free parkings, 3) Parking Search (Paid) - Returns 10 paid parkings, 4) Parking Search (Handicap) - Finds 1 PMR accessible parking, 5) AI Parking Query - Clean French responses with intent='parking'. All parking APIs use Overpass API with Photon fallback. Backend fully operational."

@@ -19,6 +19,7 @@ export default function DriveAssistant({ langue, onSelectMode }: DriveAssistantP
     { id: 'code', icon: 'book', label: langue === 'fr' ? 'Code' : 'Rules', query: langue === 'fr' ? 'Quiz code de la route' : 'Driving rules quiz' },
     { id: 'pays', icon: 'globe', label: langue === 'fr' ? 'Pays' : 'Country', query: langue === 'fr' ? 'Quelles sont les règles de conduite dans ce pays?' : 'What are the driving rules in this country?' },
     { id: 'covoit', icon: 'people', label: langue === 'fr' ? 'Covoit' : 'Carpool', query: langue === 'fr' ? 'Je veux faire du covoiturage' : 'I want to carpool' },
+    { id: 'parking', icon: 'car', label: langue === 'fr' ? 'Parking' : 'Parking', query: langue === 'fr' ? 'Trouve-moi un parking à proximité' : 'Find me parking nearby' },
   ];
 
   return (

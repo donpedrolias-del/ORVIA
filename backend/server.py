@@ -113,6 +113,26 @@ class ChatMessage(BaseModel):
     content: str
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
+class ParkingSearchRequest(BaseModel):
+    lat: float
+    lon: float
+    parking_type: str = "all"  # all, free, paid, handicap
+    radius: int = 2000  # rayon en mètres
+
+class ParkingPlace(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    lat: float
+    lon: float
+    distance: Optional[float] = None
+    parking_type: str = "unknown"  # free, paid, handicap, unknown
+    fee: Optional[str] = None
+    capacity: Optional[int] = None
+    wheelchair: bool = False
+    surface: Optional[str] = None
+    operator: Optional[str] = None
+    opening_hours: Optional[str] = None
+
 # ==================== HELPER FUNCTIONS ====================
 
 async def search_nominatim(query: str, lat: Optional[float] = None, lon: Optional[float] = None, limit: int = 5) -> List[Place]:
@@ -205,6 +225,184 @@ async def search_nominatim(query: str, lat: Optional[float] = None, lon: Optiona
             return []
     
     return []
+
+
+async def search_parking(lat: float, lon: float, parking_type: str = "all", radius: int = 2000) -> List[ParkingPlace]:
+    """Recherche de parkings via Overpass API (OpenStreetMap)"""
+    from math import radians, sin, cos, sqrt, atan2
+    
+    # Construire la requête Overpass selon le type
+    bbox_offset = radius / 111000  # Approximation degrés
+    south = lat - bbox_offset
+    north = lat + bbox_offset
+    west = lon - bbox_offset * 1.5
+    east = lon + bbox_offset * 1.5
+    
+    # Requêtes Overpass pour différents types de parking
+    if parking_type == "handicap":
+        overpass_query = f"""
+        [out:json][timeout:15];
+        (
+          node["amenity"="parking"]["wheelchair"="yes"]({south},{west},{north},{east});
+          way["amenity"="parking"]["wheelchair"="yes"]({south},{west},{north},{east});
+          node["amenity"="parking"]["capacity:disabled"]({south},{west},{north},{east});
+          way["amenity"="parking"]["capacity:disabled"]({south},{west},{north},{east});
+          node["amenity"="parking_space"]["wheelchair"="yes"]({south},{west},{north},{east});
+        );
+        out center body;
+        """
+    elif parking_type == "free":
+        overpass_query = f"""
+        [out:json][timeout:15];
+        (
+          node["amenity"="parking"]["fee"="no"]({south},{west},{north},{east});
+          way["amenity"="parking"]["fee"="no"]({south},{west},{north},{east});
+          node["amenity"="parking"]["fee"~"^$"]({south},{west},{north},{east});
+          way["amenity"="parking"]["access"="yes"]["fee"!="yes"]({south},{west},{north},{east});
+        );
+        out center body;
+        """
+    elif parking_type == "paid":
+        overpass_query = f"""
+        [out:json][timeout:15];
+        (
+          node["amenity"="parking"]["fee"="yes"]({south},{west},{north},{east});
+          way["amenity"="parking"]["fee"="yes"]({south},{west},{north},{east});
+          node["amenity"="parking"]["fee"~"customers|ticket"]({south},{west},{north},{east});
+          way["amenity"="parking"]["fee"~"customers|ticket"]({south},{west},{north},{east});
+        );
+        out center body;
+        """
+    else:  # all
+        overpass_query = f"""
+        [out:json][timeout:15];
+        (
+          node["amenity"="parking"]({south},{west},{north},{east});
+          way["amenity"="parking"]({south},{west},{north},{east});
+        );
+        out center body;
+        """
+    
+    try:
+        async with httpx.AsyncClient() as http_client:
+            response = await http_client.post(
+                "https://overpass-api.de/api/interpreter",
+                data={"data": overpass_query},
+                timeout=20
+            )
+            
+            if response.status_code != 200:
+                logger.warning(f"Overpass API returned {response.status_code}")
+                # Fallback: recherche Photon
+                return await _fallback_parking_search(lat, lon, parking_type)
+            
+            data = response.json()
+            elements = data.get("elements", [])
+            
+            parkings = []
+            for elem in elements:
+                tags = elem.get("tags", {})
+                
+                # Coordonnées (pour les ways, utiliser le centre)
+                p_lat = elem.get("lat") or elem.get("center", {}).get("lat")
+                p_lon = elem.get("lon") or elem.get("center", {}).get("lon")
+                
+                if not p_lat or not p_lon:
+                    continue
+                
+                # Déterminer le type
+                fee = tags.get("fee", "unknown")
+                wheelchair = tags.get("wheelchair", "no") == "yes" or "capacity:disabled" in tags
+                
+                if wheelchair:
+                    p_type = "handicap"
+                elif fee == "no":
+                    p_type = "free"
+                elif fee == "yes":
+                    p_type = "paid"
+                else:
+                    p_type = "unknown"
+                
+                # Nom
+                name = tags.get("name", "")
+                if not name:
+                    type_labels = {
+                        "free": "Parking gratuit",
+                        "paid": "Parking payant",
+                        "handicap": "Parking PMR ♿",
+                        "unknown": "Parking"
+                    }
+                    name = type_labels.get(p_type, "Parking")
+                
+                # Calculer la distance
+                R = 6371000
+                lat1, lon1, lat2, lon2 = map(radians, [lat, lon, p_lat, p_lon])
+                dlat = lat2 - lat1
+                dlon = lon2 - lon1
+                a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+                c = 2 * atan2(sqrt(a), sqrt(1-a))
+                distance = R * c
+                
+                # Capacité
+                capacity = None
+                if "capacity" in tags:
+                    try:
+                        capacity = int(tags["capacity"])
+                    except (ValueError, TypeError):
+                        pass
+                
+                parking = ParkingPlace(
+                    name=name,
+                    lat=p_lat,
+                    lon=p_lon,
+                    distance=distance,
+                    parking_type=p_type,
+                    fee=tags.get("fee"),
+                    capacity=capacity,
+                    wheelchair=wheelchair,
+                    surface=tags.get("surface"),
+                    operator=tags.get("operator"),
+                    opening_hours=tags.get("opening_hours"),
+                )
+                parkings.append(parking)
+            
+            # Trier par distance
+            parkings.sort(key=lambda x: x.distance or float('inf'))
+            
+            # Limiter à 15 résultats
+            return parkings[:15]
+    
+    except Exception as e:
+        logger.error(f"Parking search error: {e}")
+        return await _fallback_parking_search(lat, lon, parking_type)
+
+
+async def _fallback_parking_search(lat: float, lon: float, parking_type: str) -> List[ParkingPlace]:
+    """Recherche de parkings via Photon en fallback"""
+    from math import radians, sin, cos, sqrt, atan2
+    
+    query = "parking"
+    if parking_type == "handicap":
+        query = "parking handicapé PMR"
+    elif parking_type == "free":
+        query = "parking gratuit"
+    elif parking_type == "paid":
+        query = "parking payant"
+    
+    places = await search_nominatim(query, lat, lon, limit=10)
+    
+    parkings = []
+    for p in places:
+        parkings.append(ParkingPlace(
+            name=p.name,
+            lat=p.lat,
+            lon=p.lon,
+            distance=p.distance,
+            parking_type=parking_type if parking_type != "all" else "unknown",
+        ))
+    
+    return parkings
+
 
 async def get_osrm_directions(start_lat: float, start_lon: float, end_lat: float, end_lon: float, mode: str = "driving") -> Optional[DirectionsResponse]:
     """Get directions using OSRM (Open Source Routing Machine)"""
@@ -466,11 +664,47 @@ Pour le covoiturage:
 - Apps recommandées: BlaBlaCar, Karos
 - Avantages: économies, écologie, convivialité
 
+## 🅿️ MODE PARKING (Trouver une place)
+Tu es un expert en stationnement ! Quand l'utilisateur cherche un parking:
+
+### Types de parking:
+- **Parking gratuit**: Zones bleues (disque), parkings de supermarchés, rues résidentielles
+- **Parking payant**: Parkings souterrains, horodateurs, parkings relais
+- **Parking handicapé (PMR)**: Places réservées aux personnes à mobilité réduite, carte PMR/CMI obligatoire
+
+### Conseils pour trouver une place:
+- **Horaires creux**: Avant 9h et après 14h en centre-ville
+- **Zones moins fréquentées**: 2-3 rues derrière les axes principaux
+- **Parkings relais (P+R)**: Souvent gratuits avec transport en commun
+- **Apps utiles**: Waze, ParkNow, Indigo, OPnGO
+- **Supermarchés**: Souvent gratuit 1-2h
+- **Gares**: Parkings longue durée souvent disponibles
+
+### Places PMR ♿:
+- Carte Mobilité Inclusion (CMI) ou carte européenne de stationnement obligatoire
+- Gratuité sur voirie publique dans de nombreuses villes
+- Largeur minimum 3.30m pour accès fauteuil roulant
+- Signalées par panneau bleu + pictogramme fauteuil
+- Amende de 135€ pour stationnement abusif sur place PMR
+
+### Astuces parking:
+- Compare les tarifs entre parkings souterrains et horodateurs
+- Les parkings en périphérie sont souvent moins chers
+- Vérifie les horaires gratuits (soir, dimanche)
+- Certaines villes offrent 30min gratuites en zone bleue
+
+Quand tu recommandes un parking, précise:
+- 🆓 si gratuit
+- 💰 si payant (avec tarif si possible)
+- ♿ si accessible PMR
+- La distance approximative
+
 ## 📋 Format de Réponse (JSON obligatoire):
 {
     "message": "Ta réponse",
-    "intent": "search" | "driving_assist" | "driving_lesson" | "traffic" | "emergency" | "plan" | "greeting" | "eco" | "voyage" | "night" | "carpool",
+    "intent": "search" | "driving_assist" | "driving_lesson" | "traffic" | "emergency" | "plan" | "greeting" | "eco" | "voyage" | "night" | "carpool" | "parking",
     "search_query": "terme de recherche",
+    "parking_type": "all" | "free" | "paid" | "handicap",
     "country_code": "FR" | "BE" | "CH" | "DE" | "ES" | "IT" | "UK" | "US" | "MA" | "SN" | "CI",
     "driving_tips": ["conseil1", "conseil2"],
     "alerts": ["alerte1"],
@@ -635,9 +869,65 @@ Sois toujours utile, sécuritaire et adapté au contexte!"""
         
         logger.info(f"AI parsed - intent: {intent}, search_query: {search_query}, message_length: {len(message or '')}")
         
-        # Rechercher des lieux si nécessaire
+        # Extraire le type de parking si présent
+        parking_type = None
+        if parsed and isinstance(parsed, dict):
+            parking_type = parsed.get("parking_type")
+        if not parking_type:
+            # Détection par regex dans la réponse
+            pt_match = re.search(r'"parking_type"\s*:\s*"([^"]*)"', response)
+            if pt_match:
+                parking_type = pt_match.group(1)
+        
+        # Rechercher des lieux ou parkings selon l'intent
         places = None
-        if search_query:
+        
+        if intent == "parking" and lat and lon:
+            # Recherche spécifique de parkings via Overpass API
+            p_type = parking_type or "all"
+            parkings = await search_parking(lat, lon, p_type, radius=2000)
+            
+            if parkings:
+                # Convertir ParkingPlace en Place pour l'affichage
+                places = []
+                parking_emojis = {"free": "🆓", "paid": "💰", "handicap": "♿", "unknown": "🅿️"}
+                
+                for p in parkings[:8]:
+                    emoji = parking_emojis.get(p.parking_type, "🅿️")
+                    display_parts = [f"{emoji} {p.name}"]
+                    if p.fee == "yes":
+                        display_parts.append("Payant")
+                    elif p.fee == "no":
+                        display_parts.append("Gratuit")
+                    if p.wheelchair:
+                        display_parts.append("♿ PMR")
+                    if p.capacity:
+                        display_parts.append(f"{p.capacity} places")
+                    if p.opening_hours:
+                        display_parts.append(p.opening_hours)
+                    
+                    places.append(Place(
+                        name=f"{emoji} {p.name}",
+                        display_name=" • ".join(display_parts),
+                        lat=p.lat,
+                        lon=p.lon,
+                        type="parking",
+                        distance=p.distance,
+                    ))
+                
+                # Ajouter la liste au message
+                place_list = "\n".join([
+                    f"{parking_emojis.get(pk.parking_type, '🅿️')} {pk.name} - {int(pk.distance or 0)}m" + 
+                    (" (♿ PMR)" if pk.wheelchair else "") +
+                    (" (Gratuit)" if pk.fee == "no" else "") +
+                    (" (Payant)" if pk.fee == "yes" else "")
+                    for pk in parkings[:5]
+                ])
+                message = f"{message}\n\n🅿️ Parkings trouvés à proximité:\n{place_list}"
+            else:
+                message = f"{message}\n\n⚠️ Je n'ai pas trouvé de parkings à proximité. Essaie d'élargir ta zone de recherche."
+        
+        elif search_query:
             places = await search_nominatim(search_query, lat, lon, limit=5)
             if places:
                 place_list = "\n".join([f"📍 {p.name} - {int(p.distance or 0)}m" for p in places[:3]])
@@ -746,6 +1036,18 @@ async def add_favorite(place: FavoritePlaceCreate):
     favorite = FavoritePlace(**place.dict())
     await db.favorites.insert_one(favorite.dict())
     return favorite
+
+# Parking Search
+@api_router.post("/parking/search", response_model=List[ParkingPlace])
+async def search_parking_endpoint(request: ParkingSearchRequest):
+    """Recherche de parkings à proximité"""
+    parkings = await search_parking(
+        request.lat,
+        request.lon,
+        request.parking_type,
+        request.radius
+    )
+    return parkings
 
 @api_router.get("/favorites", response_model=List[FavoritePlace])
 async def get_favorites():
