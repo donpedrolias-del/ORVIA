@@ -85,6 +85,13 @@ const traductions = {
     modeCalm: 'Détente',
     modePlan: 'Ma journée',
     talkToGuide: 'Parle à ORVIA',
+    // Traductions pour la vitesse
+    speed: 'Vitesse',
+    speedLimit: 'Limite',
+    kmh: 'km/h',
+    speedWarning: 'Ralentis !',
+    speedOk: 'Vitesse OK',
+    speedMonitoring: 'Contrôle vitesse',
   },
   en: {
     appName: 'ORVIA',
@@ -129,6 +136,13 @@ const traductions = {
     modeCalm: 'Relax',
     modePlan: 'My day',
     talkToGuide: 'Talk to ORVIA',
+    // Speed translations
+    speed: 'Speed',
+    speedLimit: 'Limit',
+    kmh: 'km/h',
+    speedWarning: 'Slow down!',
+    speedOk: 'Speed OK',
+    speedMonitoring: 'Speed control',
   }
 };
 
@@ -187,6 +201,20 @@ export default function Index() {
   const [etapeActuelle, setEtapeActuelle] = useState(0);
   const [enTrainDeParler, setEnTrainDeParler] = useState(false);
   
+  // === ÉTATS POUR LE CONTRÔLE DE VITESSE ===
+  const [vitesseActuelle, setVitesseActuelle] = useState<number>(0); // en km/h
+  const [alerteVitesse, setAlerteVitesse] = useState(false);
+  const [derniereAlerteVitesse, setDerniereAlerteVitesse] = useState<number>(0);
+  const [surveillanceVitesse, setSurveillanceVitesse] = useState(true);
+  const locationSubscription = useRef<Location.LocationSubscription | null>(null);
+  
+  // Limites de vitesse par mode de transport (en km/h)
+  const LIMITES_VITESSE = {
+    walking: 7,    // Marche rapide max
+    cycling: 30,   // Vélo en ville
+    driving: 50,   // Vitesse en ville
+  };
+  
   // États UI
   const [modalChatVisible, setModalChatVisible] = useState(false);
   
@@ -236,10 +264,95 @@ export default function Index() {
         accuracy: Location.Accuracy.High,
       });
       setLocalisation(loc);
+      
+      // Mettre à jour la vitesse si disponible
+      if (loc.coords.speed !== null && loc.coords.speed >= 0) {
+        const vitesseKmh = loc.coords.speed * 3.6; // Convertir m/s en km/h
+        setVitesseActuelle(Math.round(vitesseKmh));
+      }
     } catch (e) {
       console.error('Erreur localisation:', e);
     }
   };
+
+  // === SURVEILLANCE DE VITESSE EN TEMPS RÉEL ===
+  const demarrerSurveillanceVitesse = async () => {
+    try {
+      // Arrêter la surveillance précédente si elle existe
+      if (locationSubscription.current) {
+        locationSubscription.current.remove();
+      }
+      
+      locationSubscription.current = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 1000, // Mise à jour chaque seconde
+          distanceInterval: 5, // Ou chaque 5 mètres
+        },
+        (nouvellePosition) => {
+          setLocalisation(nouvellePosition);
+          
+          // Calculer la vitesse en km/h
+          if (nouvellePosition.coords.speed !== null && nouvellePosition.coords.speed >= 0) {
+            const vitesseKmh = nouvellePosition.coords.speed * 3.6;
+            setVitesseActuelle(Math.round(vitesseKmh));
+            
+            // Vérifier si on dépasse la limite
+            if (surveillanceVitesse && voixActivee) {
+              verifierVitesse(vitesseKmh);
+            }
+          }
+        }
+      );
+    } catch (e) {
+      console.error('Erreur surveillance vitesse:', e);
+    }
+  };
+
+  const arreterSurveillanceVitesse = () => {
+    if (locationSubscription.current) {
+      locationSubscription.current.remove();
+      locationSubscription.current = null;
+    }
+  };
+
+  // Vérifier la vitesse et alerter si nécessaire
+  const verifierVitesse = (vitesseKmh: number) => {
+    const limiteActuelle = LIMITES_VITESSE[modeTransport];
+    const maintenant = Date.now();
+    
+    // Éviter de répéter l'alerte trop souvent (attendre 10 secondes entre chaque alerte)
+    if (vitesseKmh > limiteActuelle && maintenant - derniereAlerteVitesse > 10000) {
+      setAlerteVitesse(true);
+      setDerniereAlerteVitesse(maintenant);
+      
+      // Message vocal d'avertissement
+      const depassement = Math.round(vitesseKmh - limiteActuelle);
+      const message = langue === 'fr'
+        ? `Attention ! Tu roules à ${Math.round(vitesseKmh)} kilomètres heure. C'est ${depassement} de plus que la limite. Ralentis !`
+        : `Warning! You're going ${Math.round(vitesseKmh)} kilometers per hour. That's ${depassement} over the limit. Slow down!`;
+      
+      parler(message);
+      
+      // Désactiver l'alerte visuelle après 3 secondes
+      setTimeout(() => setAlerteVitesse(false), 3000);
+    } else if (vitesseKmh <= limiteActuelle) {
+      setAlerteVitesse(false);
+    }
+  };
+
+  // Démarrer/arrêter la surveillance quand la navigation commence/s'arrête
+  useEffect(() => {
+    if (navigationEnCours) {
+      demarrerSurveillanceVitesse();
+    } else {
+      arreterSurveillanceVitesse();
+    }
+    
+    return () => {
+      arreterSurveillanceVitesse();
+    };
+  }, [navigationEnCours]);
 
   // === FAVORIS ===
   const chargerFavoris = async () => {
@@ -672,6 +785,52 @@ export default function Index() {
                     </TouchableOpacity>
                   )}
                 </View>
+
+                {/* === INDICATEUR DE VITESSE === */}
+                {navigationEnCours && (
+                  <View style={[
+                    styles.speedIndicator,
+                    alerteVitesse && styles.speedIndicatorWarning
+                  ]}>
+                    <View style={styles.speedMainDisplay}>
+                      <Ionicons 
+                        name={alerteVitesse ? "warning" : "speedometer"} 
+                        size={28} 
+                        color={alerteVitesse ? COULEURS.rouge : COULEURS.vert} 
+                      />
+                      <View style={styles.speedNumbers}>
+                        <Text style={[
+                          styles.speedValue,
+                          alerteVitesse && styles.speedValueWarning
+                        ]}>
+                          {vitesseActuelle}
+                        </Text>
+                        <Text style={styles.speedUnit}>{t.kmh}</Text>
+                      </View>
+                    </View>
+                    
+                    <View style={styles.speedLimitDisplay}>
+                      <Text style={styles.speedLimitLabel}>{t.speedLimit}</Text>
+                      <Text style={styles.speedLimitValue}>
+                        {LIMITES_VITESSE[modeTransport]} {t.kmh}
+                      </Text>
+                    </View>
+                    
+                    {alerteVitesse && (
+                      <View style={styles.speedWarningBanner}>
+                        <Ionicons name="alert-circle" size={16} color="#fff" />
+                        <Text style={styles.speedWarningText}>{t.speedWarning}</Text>
+                      </View>
+                    )}
+                    
+                    {!alerteVitesse && vitesseActuelle > 0 && (
+                      <View style={styles.speedOkBanner}>
+                        <Ionicons name="checkmark-circle" size={16} color="#fff" />
+                        <Text style={styles.speedOkText}>{t.speedOk}</Text>
+                      </View>
+                    )}
+                  </View>
+                )}
 
                 {/* Étape Actuelle */}
                 {navigationEnCours && itineraire.steps[etapeActuelle] && (
@@ -1198,6 +1357,93 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   stopNavText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  // === INDICATEUR DE VITESSE ===
+  speedIndicator: {
+    backgroundColor: COULEURS.fondCarte,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 2,
+    borderColor: COULEURS.vert,
+  },
+  speedIndicatorWarning: {
+    borderColor: COULEURS.rouge,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+  },
+  speedMainDisplay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  speedNumbers: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  speedValue: {
+    fontSize: 48,
+    fontWeight: '700',
+    color: COULEURS.vert,
+  },
+  speedValueWarning: {
+    color: COULEURS.rouge,
+  },
+  speedUnit: {
+    fontSize: 16,
+    color: COULEURS.texteSecondaire,
+    fontWeight: '500',
+  },
+  speedLimitDisplay: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COULEURS.bordure,
+  },
+  speedLimitLabel: {
+    fontSize: 12,
+    color: COULEURS.texteSecondaire,
+  },
+  speedLimitValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COULEURS.textePrincipal,
+  },
+  speedWarningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COULEURS.rouge,
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 12,
+    gap: 6,
+  },
+  speedWarningText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  speedOkBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COULEURS.vert,
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 12,
+    gap: 6,
+  },
+  speedOkText: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
