@@ -9,11 +9,9 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Alert,
-  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Speech from 'expo-speech';
@@ -31,6 +29,7 @@ import FavoritesSection from '../src/components/FavoritesSection';
 import ChatModal from '../src/components/ChatModal';
 import ParkingSection, { ParkingResult } from '../src/components/ParkingSection';
 import OrviaSuggestions from '../src/components/OrviaSuggestions';
+import OrviaInputBar from '../src/components/OrviaInputBar';
 
 // === Constantes ===
 import { COULEURS } from '../src/constants/colors';
@@ -362,15 +361,6 @@ export default function Index() {
           {/* En-tête */}
           <Header appName={t.appName} slogan={t.slogan} langue={langue} onChangerLangue={changerLangue} />
 
-          {/* Recherche */}
-          <SearchBar
-            placeholder={t.searchPlaceholder}
-            value={recherche}
-            onChangeText={setRecherche}
-            onSubmit={() => rechercherIA()}
-            chargement={chargement}
-          />
-
           {/* 4 actions rapides */}
           <QuickActions
             langue={langue}
@@ -469,10 +459,15 @@ export default function Index() {
         </KeyboardAvoidingView>
       </SafeAreaView>
 
-      {/* Bouton flottant IA */}
-      <TouchableOpacity style={styles.floatingBtn} onPress={() => setModalChatVisible(true)}>
-        <Ionicons name="chatbubble-ellipses" size={24} color="#fff" />
-      </TouchableOpacity>
+      {/* Barre d'input ORVIA en bas (chat + micro) */}
+      <OrviaInputBar
+        langue={langue}
+        value={recherche}
+        onChangeText={setRecherche}
+        onSend={(text) => rechercherIA(text)}
+        onOpenChat={() => setModalChatVisible(true)}
+        chargement={chargement}
+      />
 
       {/* Modal Chat */}
       <ChatModal
@@ -513,22 +508,6 @@ const styles = StyleSheet.create({
     color: COULEURS.texteSecondaire,
   },
   bottomSpacer: {
-    height: 80,
-  },
-  floatingBtn: {
-    position: 'absolute',
-    bottom: 24,
-    right: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: COULEURS.violet,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 8,
-    shadowColor: COULEURS.violet,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    height: 20,
   },
 });
