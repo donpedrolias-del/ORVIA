@@ -21,16 +21,16 @@ import * as Speech from 'expo-speech';
 // === Composants ===
 import Header from '../src/components/Header';
 import SearchBar from '../src/components/SearchBar';
-import ModeChips from '../src/components/ModeChips';
+import QuickActions, { ActiveSection } from '../src/components/QuickActions';
 import DriveAssistant from '../src/components/DriveAssistant';
 import TransportModes from '../src/components/TransportModes';
 import ChatSection from '../src/components/ChatSection';
 import ResultsList from '../src/components/ResultsList';
 import DirectionsPanel from '../src/components/DirectionsPanel';
 import FavoritesSection from '../src/components/FavoritesSection';
-import EmptyState from '../src/components/EmptyState';
 import ChatModal from '../src/components/ChatModal';
 import ParkingSection, { ParkingResult } from '../src/components/ParkingSection';
+import OrviaSuggestions from '../src/components/OrviaSuggestions';
 
 // === Constantes ===
 import { COULEURS } from '../src/constants/colors';
@@ -39,7 +39,6 @@ import { Lieu, ReponseItineraire, MessageChat, ModeTransport } from '../src/type
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-// Limites de vitesse par mode de transport (en km/h)
 const LIMITES_VITESSE: Record<ModeTransport, number> = {
   walking: 7,
   cycling: 30,
@@ -57,7 +56,7 @@ export default function Index() {
   const [lieux, setLieux] = useState<Lieu[]>([]);
   const [lieuSelectionne, setLieuSelectionne] = useState<Lieu | null>(null);
   const [itineraire, setItineraire] = useState<ReponseItineraire | null>(null);
-  const [modeTransport, setModeTransport] = useState<ModeTransport>('walking');
+  const [modeTransport, setModeTransport] = useState<ModeTransport>('driving');
   const [messagesChat, setMessagesChat] = useState<MessageChat[]>([]);
   const [favoris, setFavoris] = useState<Lieu[]>([]);
   const [sessionId] = useState(() => `session_${Date.now()}`);
@@ -68,16 +67,16 @@ export default function Index() {
   const [etapeActuelle, setEtapeActuelle] = useState(0);
   const [enTrainDeParler, setEnTrainDeParler] = useState(false);
 
-  // Contrôle de vitesse
+  // Vitesse
   const [vitesseActuelle, setVitesseActuelle] = useState(0);
   const [alerteVitesse, setAlerteVitesse] = useState(false);
   const [derniereAlerteVitesse, setDerniereAlerteVitesse] = useState(0);
-  const [surveillanceVitesse, setSurveillanceVitesse] = useState(true);
+  const [surveillanceVitesse] = useState(true);
   const locationSubscription = useRef<Location.LocationSubscription | null>(null);
 
-  // UI
+  // UI - Sections contextuelles
+  const [activeSection, setActiveSection] = useState<ActiveSection>('none');
   const [modalChatVisible, setModalChatVisible] = useState(false);
-  const [showParking, setShowParking] = useState(false);
   const [parkingResults, setParkingResults] = useState<ParkingResult[]>([]);
   const [parkingLoading, setParkingLoading] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -92,74 +91,50 @@ export default function Index() {
   const chargerLangue = async () => {
     try {
       const langSauvee = await AsyncStorage.getItem('app_language');
-      if (langSauvee === 'fr' || langSauvee === 'en') {
-        setLangue(langSauvee);
-      }
-    } catch (e) {
-      console.error('Erreur chargement langue:', e);
-    }
+      if (langSauvee === 'fr' || langSauvee === 'en') setLangue(langSauvee);
+    } catch (e) { /* ignore */ }
   };
 
   const changerLangue = async () => {
-    const nouvelleLang = langue === 'fr' ? 'en' : 'fr';
-    setLangue(nouvelleLang);
-    await AsyncStorage.setItem('app_language', nouvelleLang);
+    const n = langue === 'fr' ? 'en' : 'fr';
+    setLangue(n);
+    await AsyncStorage.setItem('app_language', n);
   };
 
   // === LOCALISATION ===
   const demanderPermissionLocalisation = async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        obtenirPosition();
-      } else {
-        Alert.alert(t.permissionDenied, t.permissionMessage);
-      }
-    } catch (e) {
-      console.error('Erreur permission:', e);
-    }
+      if (status === 'granted') obtenirPosition();
+    } catch (e) { /* ignore */ }
   };
 
   const obtenirPosition = async () => {
     try {
-      const loc = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setLocalisation(loc);
       if (loc.coords.speed !== null && loc.coords.speed >= 0) {
         setVitesseActuelle(Math.round(loc.coords.speed * 3.6));
       }
-    } catch (e) {
-      console.error('Erreur localisation:', e);
-    }
+    } catch (e) { /* ignore */ }
   };
 
-  // === SURVEILLANCE DE VITESSE ===
+  // === SURVEILLANCE VITESSE ===
   const demarrerSurveillanceVitesse = async () => {
     try {
-      if (locationSubscription.current) {
-        locationSubscription.current.remove();
-      }
+      if (locationSubscription.current) locationSubscription.current.remove();
       locationSubscription.current = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 1000,
-          distanceInterval: 5,
-        },
-        (nouvellePosition) => {
-          setLocalisation(nouvellePosition);
-          if (nouvellePosition.coords.speed !== null && nouvellePosition.coords.speed >= 0) {
-            const vitesseKmh = nouvellePosition.coords.speed * 3.6;
-            setVitesseActuelle(Math.round(vitesseKmh));
-            if (surveillanceVitesse && voixActivee) {
-              verifierVitesse(vitesseKmh);
-            }
+        { accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 5 },
+        (pos) => {
+          setLocalisation(pos);
+          if (pos.coords.speed !== null && pos.coords.speed >= 0) {
+            const v = pos.coords.speed * 3.6;
+            setVitesseActuelle(Math.round(v));
+            if (surveillanceVitesse && voixActivee) verifierVitesse(v);
           }
         },
       );
-    } catch (e) {
-      console.error('Erreur surveillance vitesse:', e);
-    }
+    } catch (e) { /* ignore */ }
   };
 
   const arreterSurveillanceVitesse = () => {
@@ -169,68 +144,54 @@ export default function Index() {
     }
   };
 
-  const verifierVitesse = (vitesseKmh: number) => {
-    const limiteActuelle = LIMITES_VITESSE[modeTransport];
-    const maintenant = Date.now();
-    if (vitesseKmh > limiteActuelle && maintenant - derniereAlerteVitesse > 10000) {
+  const verifierVitesse = (v: number) => {
+    const limite = LIMITES_VITESSE[modeTransport];
+    const now = Date.now();
+    if (v > limite && now - derniereAlerteVitesse > 10000) {
       setAlerteVitesse(true);
-      setDerniereAlerteVitesse(maintenant);
-      const depassement = Math.round(vitesseKmh - limiteActuelle);
-      const message =
-        langue === 'fr'
-          ? `Attention ! Tu roules à ${Math.round(vitesseKmh)} kilomètres heure. C'est ${depassement} de plus que la limite. Ralentis !`
-          : `Warning! You're going ${Math.round(vitesseKmh)} kilometers per hour. That's ${depassement} over the limit. Slow down!`;
-      parler(message);
+      setDerniereAlerteVitesse(now);
+      const dep = Math.round(v - limite);
+      parler(langue === 'fr'
+        ? `Attention ! Tu roules à ${Math.round(v)} kilomètres heure. ${dep} de plus que la limite !`
+        : `Warning! ${Math.round(v)} km/h. ${dep} over the limit!`);
       setTimeout(() => setAlerteVitesse(false), 3000);
-    } else if (vitesseKmh <= limiteActuelle) {
+    } else if (v <= limite) {
       setAlerteVitesse(false);
     }
   };
 
   useEffect(() => {
-    if (navigationEnCours) {
-      demarrerSurveillanceVitesse();
-    } else {
-      arreterSurveillanceVitesse();
-    }
+    if (navigationEnCours) demarrerSurveillanceVitesse();
+    else arreterSurveillanceVitesse();
     return () => arreterSurveillanceVitesse();
   }, [navigationEnCours]);
 
   // === FAVORIS ===
   const chargerFavoris = async () => {
     try {
-      const reponse = await axios.get(`${API_URL}/api/favorites`);
-      setFavoris(reponse.data);
-    } catch (e) {
-      console.error('Erreur favoris:', e);
-    }
+      const r = await axios.get(`${API_URL}/api/favorites`);
+      setFavoris(r.data);
+    } catch (e) { /* ignore */ }
   };
 
   const ajouterFavori = async (lieu: Lieu) => {
     try {
       await axios.post(`${API_URL}/api/favorites`, {
-        name: lieu.name,
-        display_name: lieu.display_name,
-        lat: lieu.lat,
-        lon: lieu.lon,
+        name: lieu.name, display_name: lieu.display_name, lat: lieu.lat, lon: lieu.lon,
       });
       chargerFavoris();
       Alert.alert(t.success, t.addedToFavorites);
-    } catch (e) {
-      console.error('Erreur ajout favori:', e);
-    }
+    } catch (e) { /* ignore */ }
   };
 
   const supprimerFavori = async (id: string) => {
     try {
       await axios.delete(`${API_URL}/api/favorites/${id}`);
       chargerFavoris();
-    } catch (e) {
-      console.error('Erreur suppression:', e);
-    }
+    } catch (e) { /* ignore */ }
   };
 
-  // === NAVIGATION VOCALE ===
+  // === VOIX ===
   const parler = async (texte: string) => {
     if (!voixActivee) return;
     try {
@@ -238,51 +199,43 @@ export default function Index() {
       setEnTrainDeParler(true);
       await Speech.speak(texte, {
         language: langue === 'fr' ? 'fr-FR' : 'en-US',
-        pitch: 1.0,
-        rate: 0.9,
+        pitch: 1.0, rate: 0.9,
         onDone: () => setEnTrainDeParler(false),
         onError: () => setEnTrainDeParler(false),
       });
-    } catch (e) {
-      setEnTrainDeParler(false);
-    }
+    } catch (e) { setEnTrainDeParler(false); }
   };
 
-  const formaterDistanceVocale = (metres: number): string => {
+  const formaterDistanceVocale = (m: number): string => {
     if (langue === 'fr') {
-      if (metres < 100) return `Dans ${Math.round(metres)} mètres`;
-      if (metres < 1000) return `Dans ${Math.round(metres / 10) * 10} mètres`;
-      return `Dans ${(metres / 1000).toFixed(1)} kilomètres`;
-    } else {
-      if (metres < 100) return `In ${Math.round(metres)} meters`;
-      if (metres < 1000) return `In ${Math.round(metres / 10) * 10} meters`;
-      return `In ${(metres / 1000).toFixed(1)} kilometers`;
+      if (m < 100) return `Dans ${Math.round(m)} mètres`;
+      if (m < 1000) return `Dans ${Math.round(m / 10) * 10} mètres`;
+      return `Dans ${(m / 1000).toFixed(1)} kilomètres`;
     }
+    if (m < 100) return `In ${Math.round(m)} meters`;
+    if (m < 1000) return `In ${Math.round(m / 10) * 10} meters`;
+    return `In ${(m / 1000).toFixed(1)} kilometers`;
   };
 
   const demarrerNavigation = async () => {
     if (!itineraire || !lieuSelectionne) return;
     setNavigationEnCours(true);
     setEtapeActuelle(0);
-    const message =
-      langue === 'fr'
-        ? `C'est parti ! Je te guide vers ${lieuSelectionne.name}. ${formaterDistanceVocale(itineraire.distance)} au total.`
-        : `Let's go! I'm guiding you to ${lieuSelectionne.name}. ${formaterDistanceVocale(itineraire.distance)} total.`;
-    await parler(message);
+    await parler(langue === 'fr'
+      ? `C'est parti ! Je te guide vers ${lieuSelectionne.name}.`
+      : `Let's go! Guiding you to ${lieuSelectionne.name}.`);
     setTimeout(() => lireEtape(0), 3000);
   };
 
   const lireEtape = async (index: number) => {
     if (!itineraire || !navigationEnCours) return;
     if (index >= itineraire.steps.length) {
-      const msgArrivee = langue === 'fr' ? 'Tu es arrivé ! Bonne visite !' : "You've arrived! Enjoy!";
-      await parler(msgArrivee);
+      await parler(langue === 'fr' ? 'Tu es arrivé !' : "You've arrived!");
       setNavigationEnCours(false);
       return;
     }
-    const etape = itineraire.steps[index];
     setEtapeActuelle(index);
-    await parler(`${formaterDistanceVocale(etape.distance)}. ${etape.instruction}`);
+    await parler(`${formaterDistanceVocale(itineraire.steps[index].distance)}. ${itineraire.steps[index].instruction}`);
   };
 
   const arreterNavigation = async () => {
@@ -292,62 +245,36 @@ export default function Index() {
   };
 
   // === RECHERCHE IA ===
-  // FIX: Accepte une query en paramètre pour éviter le bug de state asynchrone
-  const rechercherIA = useCallback(
-    async (queryDirecte?: string) => {
-      const queryAUtiliser = queryDirecte || recherche;
-      if (!queryAUtiliser.trim()) return;
-      Keyboard.dismiss();
-      setChargement(true);
-      setLieux([]);
-      setLieuSelectionne(null);
-      setItineraire(null);
+  const rechercherIA = useCallback(async (queryDirecte?: string) => {
+    const q = queryDirecte || recherche;
+    if (!q.trim()) return;
+    Keyboard.dismiss();
+    setChargement(true);
+    setLieux([]);
+    setLieuSelectionne(null);
+    setItineraire(null);
 
-      const msgUser: MessageChat = {
-        id: `msg_${Date.now()}`,
-        role: 'user',
-        content: queryAUtiliser,
-      };
-      setMessagesChat((prev) => [...prev, msgUser]);
+    const msgUser: MessageChat = { id: `msg_${Date.now()}`, role: 'user', content: q };
+    setMessagesChat((prev) => [...prev, msgUser]);
 
-      try {
-        const reponse = await axios.post(`${API_URL}/api/ai/query`, {
-          query: queryAUtiliser,
-          lat: localisation?.coords.latitude,
-          lon: localisation?.coords.longitude,
-          session_id: sessionId,
-        });
+    try {
+      const r = await axios.post(`${API_URL}/api/ai/query`, {
+        query: q,
+        lat: localisation?.coords.latitude,
+        lon: localisation?.coords.longitude,
+        session_id: sessionId,
+      });
 
-        const msgIA: MessageChat = {
-          id: `msg_${Date.now()}_ia`,
-          role: 'assistant',
-          content: reponse.data.message,
-        };
-        setMessagesChat((prev) => [...prev, msgIA]);
-
-        if (reponse.data.places?.length > 0) {
-          setLieux(reponse.data.places);
-        }
-
-        setRecherche('');
-        
-        // Scroll vers le bas pour voir la réponse
-        setTimeout(() => {
-          scrollRef.current?.scrollTo({ y: 0, animated: true });
-        }, 300);
-      } catch (e) {
-        const msgErreur: MessageChat = {
-          id: `msg_${Date.now()}_err`,
-          role: 'assistant',
-          content: t.errorOccurred,
-        };
-        setMessagesChat((prev) => [...prev, msgErreur]);
-      } finally {
-        setChargement(false);
-      }
-    },
-    [recherche, localisation, sessionId, t],
-  );
+      const msgIA: MessageChat = { id: `msg_${Date.now()}_ia`, role: 'assistant', content: r.data.message };
+      setMessagesChat((prev) => [...prev, msgIA]);
+      if (r.data.places?.length > 0) setLieux(r.data.places);
+      setRecherche('');
+    } catch (e) {
+      setMessagesChat((prev) => [...prev, { id: `msg_${Date.now()}_err`, role: 'assistant', content: t.errorOccurred }]);
+    } finally {
+      setChargement(false);
+    }
+  }, [recherche, localisation, sessionId, t]);
 
   // === ITINÉRAIRE ===
   const obtenirItineraire = async (lieu: Lieu) => {
@@ -357,15 +284,15 @@ export default function Index() {
     }
     setChargement(true);
     setLieuSelectionne(lieu);
+    setActiveSection('none'); // Fermer les sections
     try {
-      const reponse = await axios.post(`${API_URL}/api/directions`, {
+      const r = await axios.post(`${API_URL}/api/directions`, {
         start_lat: localisation.coords.latitude,
         start_lon: localisation.coords.longitude,
-        end_lat: lieu.lat,
-        end_lon: lieu.lon,
+        end_lat: lieu.lat, end_lon: lieu.lon,
         mode: modeTransport,
       });
-      setItineraire(reponse.data);
+      setItineraire(r.data);
     } catch (e) {
       Alert.alert(t.error, t.routeError);
     } finally {
@@ -373,61 +300,57 @@ export default function Index() {
     }
   };
 
-  // Quand le mode de transport change, recalculer l'itinéraire
   const changerModeTransport = (mode: ModeTransport) => {
     setModeTransport(mode);
-    if (lieuSelectionne) {
-      obtenirItineraire(lieuSelectionne);
+    if (lieuSelectionne) obtenirItineraire(lieuSelectionne);
+  };
+
+  // === HANDLERS ===
+  const handleSelectMode = useCallback((query: string) => {
+    setRecherche(query);
+    rechercherIA(query);
+  }, [rechercherIA]);
+
+  const handleSearchParking = useCallback(async (parkingType: string) => {
+    if (!localisation) {
+      Alert.alert(t.error, t.positionUnavailable);
+      return;
+    }
+    setParkingLoading(true);
+    try {
+      const r = await axios.post(`${API_URL}/api/parking/search`, {
+        lat: localisation.coords.latitude,
+        lon: localisation.coords.longitude,
+        parking_type: parkingType,
+        radius: 2000,
+      });
+      setParkingResults(r.data);
+    } catch (e) {
+      setParkingResults([]);
+    } finally {
+      setParkingLoading(false);
+    }
+  }, [localisation, t]);
+
+  const handleQuickAction = (section: ActiveSection) => {
+    setActiveSection(section);
+    // Si on clique sur "Sortir", envoyer directement une query
+    if (section === 'sortir') {
+      handleSelectMode(langue === 'fr'
+        ? 'Quels sont les meilleurs endroits à explorer autour de moi ?'
+        : 'What are the best places to explore around me?');
+    }
+    // Si "Ma journée", proposer un plan
+    if (section === 'journee') {
+      handleSelectMode(langue === 'fr'
+        ? 'Planifie un itinéraire pour ma journée avec les meilleures étapes'
+        : 'Plan a route for my day with the best stops');
     }
   };
 
-  // Handler pour les modes (Conduite, Sortir, etc.) - passe directement la query
-  const handleSelectMode = useCallback(
-    (query: string) => {
-      setRecherche(query);
-      rechercherIA(query);
-    },
-    [rechercherIA],
-  );
-
-  // Handler pour la recherche de parkings (via API dédiée)
-  const handleSearchParking = useCallback(
-    async (parkingType: string) => {
-      if (!localisation) {
-        Alert.alert(t.error, t.positionUnavailable);
-        return;
-      }
-      setParkingLoading(true);
-      setShowParking(true);
-      try {
-        const response = await axios.post(`${API_URL}/api/parking/search`, {
-          lat: localisation.coords.latitude,
-          lon: localisation.coords.longitude,
-          parking_type: parkingType,
-          radius: 2000,
-        });
-        setParkingResults(response.data);
-      } catch (e) {
-        console.error('Erreur recherche parking:', e);
-        setParkingResults([]);
-      } finally {
-        setParkingLoading(false);
-      }
-    },
-    [localisation, t],
-  );
-
-  // Handler pour les exemples
-  const handleSelectExample = useCallback(
-    (text: string) => {
-      setRecherche(text);
-    },
-    [],
-  );
-
   // === RENDU ===
-  const showEmptyState =
-    !chargement && lieux.length === 0 && !itineraire && messagesChat.length === 0;
+  const hasContent = messagesChat.length > 0 || lieux.length > 0 || itineraire;
+  const showSuggestions = !hasContent && activeSection === 'none' && !chargement;
 
   return (
     <View style={styles.container}>
@@ -437,12 +360,7 @@ export default function Index() {
           style={styles.keyboardView}
         >
           {/* En-tête */}
-          <Header
-            appName={t.appName}
-            slogan={t.slogan}
-            langue={langue}
-            onChangerLangue={changerLangue}
-          />
+          <Header appName={t.appName} slogan={t.slogan} langue={langue} onChangerLangue={changerLangue} />
 
           {/* Recherche */}
           <SearchBar
@@ -453,30 +371,38 @@ export default function Index() {
             chargement={chargement}
           />
 
-          {/* Modes de vie */}
-          <ModeChips langue={langue} onSelectMode={handleSelectMode} />
-
-          {/* Assistant Conduite */}
-          <DriveAssistant langue={langue} onSelectMode={handleSelectMode} />
-
-          {/* Modes de transport */}
-          <TransportModes
-            modeTransport={modeTransport}
-            onChangerMode={changerModeTransport}
-            t={t}
+          {/* 4 actions rapides */}
+          <QuickActions
+            langue={langue}
+            activeSection={activeSection}
+            onSelect={handleQuickAction}
           />
 
           {/* Contenu principal */}
-          <ScrollView
-            ref={scrollRef}
-            style={styles.mainContent}
-            showsVerticalScrollIndicator={false}
-          >
+          <ScrollView ref={scrollRef} style={styles.mainContent} showsVerticalScrollIndicator={false}>
+
+            {/* Section Conduite (contextuelle) */}
+            {activeSection === 'conduite' && (
+              <DriveAssistant langue={langue} onSelectMode={handleSelectMode} />
+            )}
+
+            {/* Section Parking (contextuelle) */}
+            {activeSection === 'parking' && (
+              <ParkingSection
+                langue={langue}
+                onSelectMode={handleSelectMode}
+                onSearchParking={handleSearchParking}
+                parkingResults={parkingResults}
+                chargement={parkingLoading}
+                onNavigate={obtenirItineraire}
+              />
+            )}
+
             {/* Messages Chat */}
             <ChatSection
               messages={messagesChat}
               aiAssistantLabel={t.aiAssistant}
-              onClear={() => setMessagesChat([])}
+              onClear={() => { setMessagesChat([]); setLieux([]); setItineraire(null); setLieuSelectionne(null); }}
             />
 
             {/* Résultats */}
@@ -488,15 +414,10 @@ export default function Index() {
               onAjouterFavori={ajouterFavori}
             />
 
-            {/* Section Parking */}
-            <ParkingSection
-              langue={langue}
-              onSelectMode={handleSelectMode}
-              onSearchParking={handleSearchParking}
-              parkingResults={parkingResults}
-              chargement={parkingLoading}
-              onNavigate={obtenirItineraire}
-            />
+            {/* Modes de transport (uniquement quand on a un itinéraire) */}
+            {itineraire && (
+              <TransportModes modeTransport={modeTransport} onChangerMode={changerModeTransport} t={t} />
+            )}
 
             {/* Itinéraire */}
             {itineraire && lieuSelectionne && (
@@ -521,7 +442,7 @@ export default function Index() {
             )}
 
             {/* Favoris */}
-            {!itineraire && (
+            {!itineraire && favoris.length > 0 && !hasContent && (
               <FavoritesSection
                 favoris={favoris}
                 title={t.favorites}
@@ -530,9 +451,9 @@ export default function Index() {
               />
             )}
 
-            {/* État vide */}
-            {showEmptyState && (
-              <EmptyState t={t} onSelectExample={handleSelectExample} />
+            {/* Suggestions ORVIA (écran d'accueil) */}
+            {showSuggestions && (
+              <OrviaSuggestions langue={langue} onSelectSuggestion={handleSelectMode} />
             )}
 
             {/* Chargement */}
@@ -549,10 +470,7 @@ export default function Index() {
       </SafeAreaView>
 
       {/* Bouton flottant IA */}
-      <TouchableOpacity
-        style={styles.floatingBtn}
-        onPress={() => setModalChatVisible(true)}
-      >
+      <TouchableOpacity style={styles.floatingBtn} onPress={() => setModalChatVisible(true)}>
         <Ionicons name="chatbubble-ellipses" size={24} color="#fff" />
       </TouchableOpacity>
 
