@@ -33,6 +33,7 @@ import ParkingSection, { ParkingResult } from '../src/components/ParkingSection'
 import OrviaSuggestions from '../src/components/OrviaSuggestions';
 import OrviaInputBar from '../src/components/OrviaInputBar';
 import OrviaMap from '../src/components/OrviaMap';
+import NavigationPanel from '../src/components/NavigationPanel';
 
 // === Constantes ===
 import { COULEURS } from '../src/constants/colors';
@@ -81,6 +82,7 @@ export default function Index() {
   // UI
   const [activeSection, setActiveSection] = useState<ActiveSection>('none');
   const [modalChatVisible, setModalChatVisible] = useState(false);
+  const [showNavPanel, setShowNavPanel] = useState(false);
   const [parkingResults, setParkingResults] = useState<ParkingResult[]>([]);
   const [parkingLoading, setParkingLoading] = useState(false);
   const [bottomSheetExpanded, setBottomSheetExpanded] = useState(false);
@@ -307,12 +309,16 @@ export default function Index() {
   }, [localisation, t]);
 
   const handleQuickAction = (section: ActiveSection) => {
+    if (section === 'journee') {
+      // Ouvrir le panneau de navigation
+      setShowNavPanel(true);
+      setActiveSection('none');
+      return;
+    }
     setActiveSection(section);
+    setShowNavPanel(false);
     if (section === 'sortir') {
       handleSelectMode(langue === 'fr' ? 'Quels sont les meilleurs endroits à explorer autour de moi ?' : 'What are the best places to explore around me?');
-    }
-    if (section === 'journee') {
-      handleSelectMode(langue === 'fr' ? 'Planifie un itinéraire pour ma journée' : 'Plan a route for my day');
     }
   };
 
@@ -349,19 +355,37 @@ export default function Index() {
       />
 
       {/* UI Overlay */}
-      <View style={[styles.overlay, { paddingTop: insets.top }]} pointerEvents="box-none">
-        {/* En-tête semi-transparent */}
-        <View style={styles.headerOverlay} pointerEvents="box-none">
-          <Header appName={t.appName} slogan={t.slogan} langue={langue} onChangerLangue={changerLangue} />
-        </View>
+      <View style={[styles.overlay, { paddingTop: insets.top, pointerEvents: 'box-none' as any }]}>
+        
+        {/* Panneau de navigation (départ → arrivée) */}
+        {showNavPanel ? (
+          <NavigationPanel
+            langue={langue}
+            userLocation={mapUserLocation}
+            onCalculateRoute={(dest, mode) => {
+              setModeTransport(mode);
+              setShowNavPanel(false);
+              obtenirItineraire(dest);
+            }}
+            onClose={() => setShowNavPanel(false)}
+            initialDestination={lieuSelectionne}
+          />
+        ) : (
+          <>
+            {/* En-tête semi-transparent */}
+            <View style={[styles.headerOverlay, { pointerEvents: 'box-none' as any }]}>
+              <Header appName={t.appName} slogan={t.slogan} langue={langue} onChangerLangue={changerLangue} />
+            </View>
 
-        {/* Actions rapides sur la carte */}
-        <View pointerEvents="box-none">
-          <QuickActions langue={langue} activeSection={activeSection} onSelect={handleQuickAction} />
-        </View>
+            {/* Actions rapides sur la carte */}
+            <View style={{ pointerEvents: 'box-none' as any }}>
+              <QuickActions langue={langue} activeSection={activeSection} onSelect={handleQuickAction} />
+            </View>
+          </>
+        )}
 
         {/* Bottom sheet */}
-        <View style={styles.bottomArea} pointerEvents="box-none">
+        <View style={[styles.bottomArea, { pointerEvents: 'box-none' as any }]}>
           {/* Section contextuelle Conduite */}
           {activeSection === 'conduite' && (
             <View style={styles.contextPanel}>
