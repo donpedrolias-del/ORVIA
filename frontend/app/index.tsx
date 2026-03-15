@@ -18,9 +18,90 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const { width, height } = Dimensions.get('window');
+
+// Translations
+const translations = {
+  fr: {
+    appName: 'Pathfinder IA',
+    searchPlaceholder: 'Où voulez-vous aller ?',
+    walking: 'À pied',
+    driving: 'Voiture',
+    cycling: 'Vélo',
+    favorites: 'Favoris',
+    results: 'Résultats',
+    routeTo: 'Itinéraire vers',
+    aiTitle: 'Assistant de Navigation IA',
+    aiSubtitle: 'Posez-moi une question en langage naturel !',
+    trySaying: 'Essayez de dire :',
+    example1: '"Trouve un restaurant proche"',
+    example2: '"Montre la pharmacie la plus proche"',
+    example3: '"Emmène-moi à un café"',
+    example4: '"Où est la station de bus ?"',
+    example5: '"Je cherche un hôtel"',
+    languages: 'Français & Anglais',
+    locationAware: 'Géolocalisé',
+    position: 'Position',
+    searching: 'Recherche en cours...',
+    addedToFavorites: 'Ajouté aux favoris !',
+    success: 'Succès',
+    error: 'Erreur',
+    positionUnavailable: 'Position non disponible',
+    routeError: 'Impossible de calculer l\'itinéraire',
+    permissionDenied: 'Permission refusée',
+    permissionMessage: 'L\'accès à la localisation est nécessaire pour utiliser cette application.',
+    errorOccurred: 'Désolé, une erreur s\'est produite. Veuillez réessayer.',
+    aiAssistant: 'Assistant IA',
+    restaurant: 'Restaurant',
+    coffeeShop: 'Café',
+    pharmacy: 'Pharmacie',
+    hotel: 'Hôtel',
+    gasStation: 'Station',
+    supermarket: 'Supermarché',
+  },
+  en: {
+    appName: 'Pathfinder AI',
+    searchPlaceholder: 'Where do you want to go?',
+    walking: 'Walking',
+    driving: 'Driving',
+    cycling: 'Cycling',
+    favorites: 'Favorites',
+    results: 'Results',
+    routeTo: 'Route to',
+    aiTitle: 'AI Navigation Assistant',
+    aiSubtitle: 'Ask me anything in natural language!',
+    trySaying: 'Try saying:',
+    example1: '"Find a restaurant near me"',
+    example2: '"Show nearest pharmacy"',
+    example3: '"Take me to a coffee shop"',
+    example4: '"Where is the bus station?"',
+    example5: '"I\'m looking for a hotel"',
+    languages: 'English & French',
+    locationAware: 'Location-aware',
+    position: 'Position',
+    searching: 'Searching...',
+    addedToFavorites: 'Added to favorites!',
+    success: 'Success',
+    error: 'Error',
+    positionUnavailable: 'Position unavailable',
+    routeError: 'Unable to calculate route',
+    permissionDenied: 'Permission denied',
+    permissionMessage: 'Location access is required to use this app.',
+    errorOccurred: 'Sorry, an error occurred. Please try again.',
+    aiAssistant: 'AI Assistant',
+    restaurant: 'Restaurant',
+    coffeeShop: 'Coffee shop',
+    pharmacy: 'Pharmacy',
+    hotel: 'Hotel',
+    gasStation: 'Gas station',
+    supermarket: 'Supermarket',
+  }
+};
+
+type Language = 'fr' | 'en';
 
 // Types
 interface Place {
@@ -61,6 +142,10 @@ interface AIResponse {
 }
 
 export default function Index() {
+  // Language state
+  const [language, setLanguage] = useState<Language>('fr');
+  const t = translations[language];
+  
   // State
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [locationPermission, setLocationPermission] = useState(false);
@@ -77,6 +162,32 @@ export default function Index() {
   
   const scrollViewRef = useRef<ScrollView>(null);
 
+  // Load saved language preference
+  useEffect(() => {
+    const loadLanguage = async () => {
+      try {
+        const savedLang = await AsyncStorage.getItem('app_language');
+        if (savedLang && (savedLang === 'fr' || savedLang === 'en')) {
+          setLanguage(savedLang);
+        }
+      } catch (error) {
+        console.error('Error loading language:', error);
+      }
+    };
+    loadLanguage();
+  }, []);
+
+  // Toggle language
+  const toggleLanguage = async () => {
+    const newLang = language === 'fr' ? 'en' : 'fr';
+    setLanguage(newLang);
+    try {
+      await AsyncStorage.setItem('app_language', newLang);
+    } catch (error) {
+      console.error('Error saving language:', error);
+    }
+  };
+
   // Initialize
   useEffect(() => {
     requestLocationPermission();
@@ -92,8 +203,8 @@ export default function Index() {
         getCurrentLocation();
       } else {
         Alert.alert(
-          'Permission refusée',
-          'L\'accès à la localisation est nécessaire pour utiliser cette application.'
+          t.permissionDenied,
+          t.permissionMessage
         );
       }
     } catch (error) {
@@ -170,7 +281,7 @@ export default function Index() {
       const errorMessage: ChatMessage = {
         id: `msg_${Date.now()}_error`,
         role: 'assistant',
-        content: 'Désolé, une erreur s\'est produite. Veuillez réessayer.',
+        content: t.errorOccurred,
       };
       setChatMessages(prev => [...prev, errorMessage]);
     } finally {
@@ -181,7 +292,7 @@ export default function Index() {
   // Get directions
   const getDirections = async (place: Place) => {
     if (!location) {
-      Alert.alert('Erreur', 'Position non disponible');
+      Alert.alert(t.error, t.positionUnavailable);
       return;
     }
     
@@ -201,7 +312,7 @@ export default function Index() {
       
     } catch (error) {
       console.error('Directions error:', error);
-      Alert.alert('Erreur', 'Impossible de calculer l\'itinéraire');
+      Alert.alert(t.error, t.routeError);
     } finally {
       setIsLoading(false);
     }
@@ -217,7 +328,7 @@ export default function Index() {
         lon: place.lon,
       });
       loadFavorites();
-      Alert.alert('Succès', 'Ajouté aux favoris!');
+      Alert.alert(t.success, t.addedToFavorites);
     } catch (error) {
       console.error('Error adding favorite:', error);
     }
@@ -254,9 +365,19 @@ export default function Index() {
 
   // Transport mode icons
   const transportModes = [
-    { mode: 'walking' as const, icon: 'walk-outline', label: 'À pied' },
-    { mode: 'driving' as const, icon: 'car-outline', label: 'Voiture' },
-    { mode: 'cycling' as const, icon: 'bicycle-outline', label: 'Vélo' },
+    { mode: 'walking' as const, icon: 'walk-outline', label: t.walking },
+    { mode: 'driving' as const, icon: 'car-outline', label: t.driving },
+    { mode: 'cycling' as const, icon: 'bicycle-outline', label: t.cycling },
+  ];
+
+  // Quick suggestion items
+  const quickSuggestions = [
+    { label: t.restaurant, icon: 'restaurant-outline', query: language === 'fr' ? 'Trouve un restaurant proche' : 'Find a restaurant near me' },
+    { label: t.coffeeShop, icon: 'cafe-outline', query: language === 'fr' ? 'Trouve un café proche' : 'Find a coffee shop near me' },
+    { label: t.pharmacy, icon: 'medkit-outline', query: language === 'fr' ? 'Trouve une pharmacie proche' : 'Find a pharmacy near me' },
+    { label: t.hotel, icon: 'bed-outline', query: language === 'fr' ? 'Trouve un hôtel proche' : 'Find a hotel near me' },
+    { label: t.gasStation, icon: 'car-outline', query: language === 'fr' ? 'Trouve une station essence' : 'Find a gas station near me' },
+    { label: t.supermarket, icon: 'cart-outline', query: language === 'fr' ? 'Trouve un supermarché proche' : 'Find a supermarket near me' },
   ];
 
   return (
@@ -269,14 +390,24 @@ export default function Index() {
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <Ionicons name="navigate" size={28} color="#4A90D9" />
-            <Text style={styles.logoText}>Pathfinder IA</Text>
+            <Text style={styles.logoText}>{t.appName}</Text>
           </View>
-          <TouchableOpacity
-            style={styles.locationButton}
-            onPress={getCurrentLocation}
-          >
-            <Ionicons name="location" size={24} color="#4A90D9" />
-          </TouchableOpacity>
+          <View style={styles.headerRight}>
+            {/* Language Toggle */}
+            <TouchableOpacity
+              style={styles.languageButton}
+              onPress={toggleLanguage}
+            >
+              <Text style={styles.languageText}>{language.toUpperCase()}</Text>
+              <Ionicons name="globe-outline" size={18} color="#4A90D9" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.locationButton}
+              onPress={getCurrentLocation}
+            >
+              <Ionicons name="location" size={24} color="#4A90D9" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Search Bar */}
@@ -285,7 +416,7 @@ export default function Index() {
             <Ionicons name="search" size={20} color="#666" style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Où voulez-vous aller ?"
+              placeholder={t.searchPlaceholder}
               placeholderTextColor="#999"
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -314,19 +445,12 @@ export default function Index() {
         {/* Quick suggestions */}
         <View style={styles.suggestionsContainer}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {[
-              { label: 'Restaurant', icon: 'restaurant-outline' },
-              { label: 'Coffee shop', icon: 'cafe-outline' },
-              { label: 'Pharmacy', icon: 'medkit-outline' },
-              { label: 'Hotel', icon: 'bed-outline' },
-              { label: 'Gas station', icon: 'car-outline' },
-              { label: 'Supermarket', icon: 'cart-outline' },
-            ].map((suggestion) => (
+            {quickSuggestions.map((suggestion) => (
               <TouchableOpacity
                 key={suggestion.label}
                 style={styles.suggestionChip}
                 onPress={() => {
-                  setSearchQuery(`Find a ${suggestion.label.toLowerCase()} near me`);
+                  setSearchQuery(suggestion.query);
                 }}
               >
                 <Ionicons name={suggestion.icon as any} size={16} color="#4A90D9" style={{ marginRight: 4 }} />
@@ -380,7 +504,7 @@ export default function Index() {
             <View style={styles.locationStatus}>
               <Ionicons name="location" size={16} color="#4A90D9" />
               <Text style={styles.locationText}>
-                Position: {location.coords.latitude.toFixed(4)}, {location.coords.longitude.toFixed(4)}
+                {t.position}: {location.coords.latitude.toFixed(4)}, {location.coords.longitude.toFixed(4)}
               </Text>
             </View>
           )}
@@ -390,7 +514,7 @@ export default function Index() {
             <View style={styles.chatContainer}>
               <View style={styles.chatHeader}>
                 <Ionicons name="chatbubbles-outline" size={20} color="#4A90D9" />
-                <Text style={styles.chatTitle}>Assistant IA</Text>
+                <Text style={styles.chatTitle}>{t.aiAssistant}</Text>
                 <TouchableOpacity onPress={() => setChatMessages([])}>
                   <Ionicons name="trash-outline" size={18} color="#999" />
                 </TouchableOpacity>
@@ -419,7 +543,7 @@ export default function Index() {
           {/* Places Results */}
           {places.length > 0 && (
             <View style={styles.resultsContainer}>
-              <Text style={styles.sectionTitle}>Résultats</Text>
+              <Text style={styles.sectionTitle}>{t.results}</Text>
               {places.map((place) => (
                 <TouchableOpacity
                   key={place.id}
@@ -466,7 +590,7 @@ export default function Index() {
           {directions && selectedPlace && (
             <View style={styles.directionsContainer}>
               <View style={styles.directionsHeader}>
-                <Text style={styles.sectionTitle}>Itinéraire vers {selectedPlace.name}</Text>
+                <Text style={styles.sectionTitle}>{t.routeTo} {selectedPlace.name}</Text>
                 <View style={styles.directionsSummary}>
                   <View style={styles.summaryItem}>
                     <Ionicons name="time-outline" size={20} color="#4A90D9" />
@@ -501,7 +625,7 @@ export default function Index() {
           {/* Favorites */}
           {favorites.length > 0 && !directions && (
             <View style={styles.favoritesContainer}>
-              <Text style={styles.sectionTitle}>Favoris</Text>
+              <Text style={styles.sectionTitle}>{t.favorites}</Text>
               {favorites.map((fav) => (
                 <TouchableOpacity
                   key={fav.id}
@@ -526,41 +650,41 @@ export default function Index() {
               <View style={styles.aiIconContainer}>
                 <Ionicons name="sparkles" size={48} color="#4A90D9" />
               </View>
-              <Text style={styles.emptyStateTitle}>AI Navigation Assistant</Text>
+              <Text style={styles.emptyStateTitle}>{t.aiTitle}</Text>
               <Text style={styles.emptyStateText}>
-                Ask me anything in natural language!
+                {t.aiSubtitle}
               </Text>
               <View style={styles.examplesContainer}>
-                <Text style={styles.examplesTitle}>Try saying:</Text>
+                <Text style={styles.examplesTitle}>{t.trySaying}</Text>
                 <View style={styles.exampleRow}>
                   <Ionicons name="restaurant-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>"Find a restaurant near me"</Text>
+                  <Text style={styles.exampleText}>{t.example1}</Text>
                 </View>
                 <View style={styles.exampleRow}>
                   <Ionicons name="medkit-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>"Show nearest pharmacy"</Text>
+                  <Text style={styles.exampleText}>{t.example2}</Text>
                 </View>
                 <View style={styles.exampleRow}>
                   <Ionicons name="cafe-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>"Take me to a coffee shop"</Text>
+                  <Text style={styles.exampleText}>{t.example3}</Text>
                 </View>
                 <View style={styles.exampleRow}>
                   <Ionicons name="bus-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>"Where is the bus station?"</Text>
+                  <Text style={styles.exampleText}>{t.example4}</Text>
                 </View>
                 <View style={styles.exampleRow}>
                   <Ionicons name="bed-outline" size={16} color="#4A90D9" />
-                  <Text style={styles.exampleText}>"Je cherche un hôtel"</Text>
+                  <Text style={styles.exampleText}>{t.example5}</Text>
                 </View>
               </View>
               <View style={styles.aiFeatures}>
                 <View style={styles.featureItem}>
                   <Ionicons name="language-outline" size={20} color="#666" />
-                  <Text style={styles.featureText}>English & French</Text>
+                  <Text style={styles.featureText}>{t.languages}</Text>
                 </View>
                 <View style={styles.featureItem}>
                   <Ionicons name="locate-outline" size={20} color="#666" />
-                  <Text style={styles.featureText}>Location-aware</Text>
+                  <Text style={styles.featureText}>{t.locationAware}</Text>
                 </View>
               </View>
             </View>
@@ -570,7 +694,7 @@ export default function Index() {
           {isLoading && (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#4A90D9" />
-              <Text style={styles.loadingText}>Recherche en cours...</Text>
+              <Text style={styles.loadingText}>{t.searching}</Text>
             </View>
           )}
 
@@ -608,6 +732,25 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333',
     marginLeft: 8,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  languageButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#F0F7FF',
+    gap: 4,
+  },
+  languageText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4A90D9',
   },
   locationButton: {
     padding: 8,
