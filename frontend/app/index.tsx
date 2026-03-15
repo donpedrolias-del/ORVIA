@@ -314,16 +314,23 @@ export default function Index() {
         {/* Quick suggestions */}
         <View style={styles.suggestionsContainer}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {['Restaurant', 'Café', 'Pharmacie', 'Station bus', 'Hôtel'].map((suggestion) => (
+            {[
+              { label: 'Restaurant', icon: 'restaurant-outline' },
+              { label: 'Coffee shop', icon: 'cafe-outline' },
+              { label: 'Pharmacy', icon: 'medkit-outline' },
+              { label: 'Hotel', icon: 'bed-outline' },
+              { label: 'Gas station', icon: 'car-outline' },
+              { label: 'Supermarket', icon: 'cart-outline' },
+            ].map((suggestion) => (
               <TouchableOpacity
-                key={suggestion}
+                key={suggestion.label}
                 style={styles.suggestionChip}
                 onPress={() => {
-                  setSearchQuery(suggestion);
-                  handleAISearch();
+                  setSearchQuery(`Find a ${suggestion.label.toLowerCase()} near me`);
                 }}
               >
-                <Text style={styles.suggestionText}>{suggestion}</Text>
+                <Ionicons name={suggestion.icon as any} size={16} color="#4A90D9" style={{ marginRight: 4 }} />
+                <Text style={styles.suggestionText}>{suggestion.label}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -516,17 +523,45 @@ export default function Index() {
           {/* Empty State */}
           {!isLoading && places.length === 0 && !directions && chatMessages.length === 0 && (
             <View style={styles.emptyState}>
-              <Ionicons name="compass-outline" size={64} color="#ccc" />
-              <Text style={styles.emptyStateTitle}>Commencez votre recherche</Text>
+              <View style={styles.aiIconContainer}>
+                <Ionicons name="sparkles" size={48} color="#4A90D9" />
+              </View>
+              <Text style={styles.emptyStateTitle}>AI Navigation Assistant</Text>
               <Text style={styles.emptyStateText}>
-                Tapez une destination ou demandez à l'assistant IA
+                Ask me anything in natural language!
               </Text>
               <View style={styles.examplesContainer}>
-                <Text style={styles.examplesTitle}>Exemples :</Text>
-                <Text style={styles.exampleText}>• "Restaurant proche"</Text>
-                <Text style={styles.exampleText}>• "Pharmacie ouverte"</Text>
-                <Text style={styles.exampleText}>• "Café calme"</Text>
-                <Text style={styles.exampleText}>• "Station de bus"</Text>
+                <Text style={styles.examplesTitle}>Try saying:</Text>
+                <View style={styles.exampleRow}>
+                  <Ionicons name="restaurant-outline" size={16} color="#4A90D9" />
+                  <Text style={styles.exampleText}>"Find a restaurant near me"</Text>
+                </View>
+                <View style={styles.exampleRow}>
+                  <Ionicons name="medkit-outline" size={16} color="#4A90D9" />
+                  <Text style={styles.exampleText}>"Show nearest pharmacy"</Text>
+                </View>
+                <View style={styles.exampleRow}>
+                  <Ionicons name="cafe-outline" size={16} color="#4A90D9" />
+                  <Text style={styles.exampleText}>"Take me to a coffee shop"</Text>
+                </View>
+                <View style={styles.exampleRow}>
+                  <Ionicons name="bus-outline" size={16} color="#4A90D9" />
+                  <Text style={styles.exampleText}>"Where is the bus station?"</Text>
+                </View>
+                <View style={styles.exampleRow}>
+                  <Ionicons name="bed-outline" size={16} color="#4A90D9" />
+                  <Text style={styles.exampleText}>"Je cherche un hôtel"</Text>
+                </View>
+              </View>
+              <View style={styles.aiFeatures}>
+                <View style={styles.featureItem}>
+                  <Ionicons name="language-outline" size={20} color="#666" />
+                  <Text style={styles.featureText}>English & French</Text>
+                </View>
+                <View style={styles.featureItem}>
+                  <Ionicons name="locate-outline" size={20} color="#666" />
+                  <Text style={styles.featureText}>Location-aware</Text>
+                </View>
               </View>
             </View>
           )}
@@ -619,7 +654,9 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E8E8E8',
   },
   suggestionChip: {
-    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
     paddingVertical: 8,
     backgroundColor: '#F0F7FF',
     borderRadius: 20,
@@ -890,14 +927,23 @@ const styles = StyleSheet.create({
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 32,
+    paddingVertical: 32,
+    paddingHorizontal: 24,
+  },
+  aiIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#F0F7FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   emptyStateTitle: {
-    fontSize: 20,
-    fontWeight: '600',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#333',
-    marginTop: 16,
+    marginTop: 12,
     marginBottom: 8,
   },
   emptyStateText: {
@@ -909,17 +955,49 @@ const styles = StyleSheet.create({
   examplesContainer: {
     marginTop: 24,
     alignItems: 'flex-start',
+    width: '100%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
   },
   examplesTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
-    marginBottom: 8,
+    color: '#4A90D9',
+    marginBottom: 12,
+  },
+  exampleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+    width: '100%',
   },
   exampleText: {
     fontSize: 14,
-    color: '#999',
-    marginVertical: 2,
+    color: '#555',
+    flex: 1,
+  },
+  aiFeatures: {
+    flexDirection: 'row',
+    marginTop: 20,
+    gap: 20,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F5F5F5',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  featureText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
   },
   loadingContainer: {
     alignItems: 'center',
