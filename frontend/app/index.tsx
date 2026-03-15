@@ -9,16 +9,18 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Alert,
+  TouchableOpacity,
+  Dimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
+import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Speech from 'expo-speech';
 
 // === Composants ===
 import Header from '../src/components/Header';
-import SearchBar from '../src/components/SearchBar';
 import QuickActions, { ActiveSection } from '../src/components/QuickActions';
 import DriveAssistant from '../src/components/DriveAssistant';
 import TransportModes from '../src/components/TransportModes';
@@ -30,6 +32,7 @@ import ChatModal from '../src/components/ChatModal';
 import ParkingSection, { ParkingResult } from '../src/components/ParkingSection';
 import OrviaSuggestions from '../src/components/OrviaSuggestions';
 import OrviaInputBar from '../src/components/OrviaInputBar';
+import OrviaMap from '../src/components/OrviaMap';
 
 // === Constantes ===
 import { COULEURS } from '../src/constants/colors';
@@ -37,6 +40,7 @@ import { traductions, Langue } from '../src/constants/translations';
 import { Lieu, ReponseItineraire, MessageChat, ModeTransport } from '../src/types';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const LIMITES_VITESSE: Record<ModeTransport, number> = {
   walking: 7,
@@ -48,6 +52,7 @@ export default function Index() {
   // === ÉTATS ===
   const [langue, setLangue] = useState<Langue>('fr');
   const t = traductions[langue];
+  const insets = useSafeAreaInsets();
 
   const [localisation, setLocalisation] = useState<Location.LocationObject | null>(null);
   const [recherche, setRecherche] = useState('');
@@ -73,11 +78,12 @@ export default function Index() {
   const [surveillanceVitesse] = useState(true);
   const locationSubscription = useRef<Location.LocationSubscription | null>(null);
 
-  // UI - Sections contextuelles
+  // UI
   const [activeSection, setActiveSection] = useState<ActiveSection>('none');
   const [modalChatVisible, setModalChatVisible] = useState(false);
   const [parkingResults, setParkingResults] = useState<ParkingResult[]>([]);
   const [parkingLoading, setParkingLoading] = useState(false);
+  const [bottomSheetExpanded, setBottomSheetExpanded] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   // === INITIALISATION ===
@@ -89,8 +95,8 @@ export default function Index() {
 
   const chargerLangue = async () => {
     try {
-      const langSauvee = await AsyncStorage.getItem('app_language');
-      if (langSauvee === 'fr' || langSauvee === 'en') setLangue(langSauvee);
+      const l = await AsyncStorage.getItem('app_language');
+      if (l === 'fr' || l === 'en') setLangue(l);
     } catch (e) { /* ignore */ }
   };
 
@@ -112,9 +118,6 @@ export default function Index() {
     try {
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setLocalisation(loc);
-      if (loc.coords.speed !== null && loc.coords.speed >= 0) {
-        setVitesseActuelle(Math.round(loc.coords.speed * 3.6));
-      }
     } catch (e) { /* ignore */ }
   };
 
@@ -149,14 +152,11 @@ export default function Index() {
     if (v > limite && now - derniereAlerteVitesse > 10000) {
       setAlerteVitesse(true);
       setDerniereAlerteVitesse(now);
-      const dep = Math.round(v - limite);
       parler(langue === 'fr'
-        ? `Attention ! Tu roules à ${Math.round(v)} kilomètres heure. ${dep} de plus que la limite !`
-        : `Warning! ${Math.round(v)} km/h. ${dep} over the limit!`);
+        ? `Attention ! ${Math.round(v)} km/h, ralentis !`
+        : `Warning! ${Math.round(v)} km/h, slow down!`);
       setTimeout(() => setAlerteVitesse(false), 3000);
-    } else if (v <= limite) {
-      setAlerteVitesse(false);
-    }
+    } else if (v <= limite) setAlerteVitesse(false);
   };
 
   useEffect(() => {
@@ -167,27 +167,19 @@ export default function Index() {
 
   // === FAVORIS ===
   const chargerFavoris = async () => {
-    try {
-      const r = await axios.get(`${API_URL}/api/favorites`);
-      setFavoris(r.data);
-    } catch (e) { /* ignore */ }
+    try { setFavoris((await axios.get(`${API_URL}/api/favorites`)).data); } catch (e) { /* ignore */ }
   };
 
   const ajouterFavori = async (lieu: Lieu) => {
     try {
-      await axios.post(`${API_URL}/api/favorites`, {
-        name: lieu.name, display_name: lieu.display_name, lat: lieu.lat, lon: lieu.lon,
-      });
+      await axios.post(`${API_URL}/api/favorites`, { name: lieu.name, display_name: lieu.display_name, lat: lieu.lat, lon: lieu.lon });
       chargerFavoris();
       Alert.alert(t.success, t.addedToFavorites);
     } catch (e) { /* ignore */ }
   };
 
   const supprimerFavori = async (id: string) => {
-    try {
-      await axios.delete(`${API_URL}/api/favorites/${id}`);
-      chargerFavoris();
-    } catch (e) { /* ignore */ }
+    try { await axios.delete(`${API_URL}/api/favorites/${id}`); chargerFavoris(); } catch (e) { /* ignore */ }
   };
 
   // === VOIX ===
@@ -220,9 +212,7 @@ export default function Index() {
     if (!itineraire || !lieuSelectionne) return;
     setNavigationEnCours(true);
     setEtapeActuelle(0);
-    await parler(langue === 'fr'
-      ? `C'est parti ! Je te guide vers ${lieuSelectionne.name}.`
-      : `Let's go! Guiding you to ${lieuSelectionne.name}.`);
+    await parler(langue === 'fr' ? `C'est parti vers ${lieuSelectionne.name} !` : `Let's go to ${lieuSelectionne.name}!`);
     setTimeout(() => lireEtape(0), 3000);
   };
 
@@ -252,6 +242,7 @@ export default function Index() {
     setLieux([]);
     setLieuSelectionne(null);
     setItineraire(null);
+    setBottomSheetExpanded(true);
 
     const msgUser: MessageChat = { id: `msg_${Date.now()}`, role: 'user', content: q };
     setMessagesChat((prev) => [...prev, msgUser]);
@@ -277,26 +268,19 @@ export default function Index() {
 
   // === ITINÉRAIRE ===
   const obtenirItineraire = async (lieu: Lieu) => {
-    if (!localisation) {
-      Alert.alert(t.error, t.positionUnavailable);
-      return;
-    }
+    if (!localisation) { Alert.alert(t.error, t.positionUnavailable); return; }
     setChargement(true);
     setLieuSelectionne(lieu);
-    setActiveSection('none'); // Fermer les sections
+    setActiveSection('none');
+    setBottomSheetExpanded(true);
     try {
       const r = await axios.post(`${API_URL}/api/directions`, {
-        start_lat: localisation.coords.latitude,
-        start_lon: localisation.coords.longitude,
-        end_lat: lieu.lat, end_lon: lieu.lon,
-        mode: modeTransport,
+        start_lat: localisation.coords.latitude, start_lon: localisation.coords.longitude,
+        end_lat: lieu.lat, end_lon: lieu.lon, mode: modeTransport,
       });
       setItineraire(r.data);
-    } catch (e) {
-      Alert.alert(t.error, t.routeError);
-    } finally {
-      setChargement(false);
-    }
+    } catch (e) { Alert.alert(t.error, t.routeError); }
+    finally { setChargement(false); }
   };
 
   const changerModeTransport = (mode: ModeTransport) => {
@@ -311,73 +295,83 @@ export default function Index() {
   }, [rechercherIA]);
 
   const handleSearchParking = useCallback(async (parkingType: string) => {
-    if (!localisation) {
-      Alert.alert(t.error, t.positionUnavailable);
-      return;
-    }
+    if (!localisation) { Alert.alert(t.error, t.positionUnavailable); return; }
     setParkingLoading(true);
     try {
-      const r = await axios.post(`${API_URL}/api/parking/search`, {
-        lat: localisation.coords.latitude,
-        lon: localisation.coords.longitude,
-        parking_type: parkingType,
-        radius: 2000,
-      });
-      setParkingResults(r.data);
-    } catch (e) {
-      setParkingResults([]);
-    } finally {
-      setParkingLoading(false);
-    }
+      setParkingResults((await axios.post(`${API_URL}/api/parking/search`, {
+        lat: localisation.coords.latitude, lon: localisation.coords.longitude,
+        parking_type: parkingType, radius: 2000,
+      })).data);
+    } catch (e) { setParkingResults([]); }
+    finally { setParkingLoading(false); }
   }, [localisation, t]);
 
   const handleQuickAction = (section: ActiveSection) => {
     setActiveSection(section);
-    // Si on clique sur "Sortir", envoyer directement une query
     if (section === 'sortir') {
-      handleSelectMode(langue === 'fr'
-        ? 'Quels sont les meilleurs endroits à explorer autour de moi ?'
-        : 'What are the best places to explore around me?');
+      handleSelectMode(langue === 'fr' ? 'Quels sont les meilleurs endroits à explorer autour de moi ?' : 'What are the best places to explore around me?');
     }
-    // Si "Ma journée", proposer un plan
     if (section === 'journee') {
-      handleSelectMode(langue === 'fr'
-        ? 'Planifie un itinéraire pour ma journée avec les meilleures étapes'
-        : 'Plan a route for my day with the best stops');
+      handleSelectMode(langue === 'fr' ? 'Planifie un itinéraire pour ma journée' : 'Plan a route for my day');
     }
   };
 
-  // === RENDU ===
+  // === MAP DATA ===
+  const mapUserLocation = localisation ? {
+    latitude: localisation.coords.latitude,
+    longitude: localisation.coords.longitude,
+  } : null;
+
+  const mapMarkers = lieux.map((lieu) => ({
+    id: lieu.id,
+    latitude: lieu.lat,
+    longitude: lieu.lon,
+    title: lieu.name,
+    color: COULEURS.violet,
+  }));
+
+  const mapRoute = itineraire?.geometry ? {
+    coordinates: itineraire.geometry,
+  } : null;
+
   const hasContent = messagesChat.length > 0 || lieux.length > 0 || itineraire;
   const showSuggestions = !hasContent && activeSection === 'none' && !chargement;
 
+  // === RENDU ===
   return (
     <View style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.keyboardView}
-        >
-          {/* En-tête */}
+      {/* Carte en plein écran */}
+      <OrviaMap
+        userLocation={mapUserLocation}
+        markers={mapMarkers}
+        route={mapRoute}
+        selectedMarkerId={lieuSelectionne?.id}
+      />
+
+      {/* UI Overlay */}
+      <View style={[styles.overlay, { paddingTop: insets.top }]} pointerEvents="box-none">
+        {/* En-tête semi-transparent */}
+        <View style={styles.headerOverlay} pointerEvents="box-none">
           <Header appName={t.appName} slogan={t.slogan} langue={langue} onChangerLangue={changerLangue} />
+        </View>
 
-          {/* 4 actions rapides */}
-          <QuickActions
-            langue={langue}
-            activeSection={activeSection}
-            onSelect={handleQuickAction}
-          />
+        {/* Actions rapides sur la carte */}
+        <View pointerEvents="box-none">
+          <QuickActions langue={langue} activeSection={activeSection} onSelect={handleQuickAction} />
+        </View>
 
-          {/* Contenu principal */}
-          <ScrollView ref={scrollRef} style={styles.mainContent} showsVerticalScrollIndicator={false}>
-
-            {/* Section Conduite (contextuelle) */}
-            {activeSection === 'conduite' && (
+        {/* Bottom sheet */}
+        <View style={styles.bottomArea} pointerEvents="box-none">
+          {/* Section contextuelle Conduite */}
+          {activeSection === 'conduite' && (
+            <View style={styles.contextPanel}>
               <DriveAssistant langue={langue} onSelectMode={handleSelectMode} />
-            )}
+            </View>
+          )}
 
-            {/* Section Parking (contextuelle) */}
-            {activeSection === 'parking' && (
+          {/* Section contextuelle Parking */}
+          {activeSection === 'parking' && (
+            <View style={styles.contextPanel}>
               <ParkingSection
                 langue={langue}
                 onSelectMode={handleSelectMode}
@@ -386,88 +380,89 @@ export default function Index() {
                 chargement={parkingLoading}
                 onNavigate={obtenirItineraire}
               />
-            )}
+            </View>
+          )}
 
-            {/* Messages Chat */}
-            <ChatSection
-              messages={messagesChat}
-              aiAssistantLabel={t.aiAssistant}
-              onClear={() => { setMessagesChat([]); setLieux([]); setItineraire(null); setLieuSelectionne(null); }}
-            />
+          {/* Contenu scrollable (messages, résultats, itinéraire) */}
+          {hasContent && (
+            <View style={styles.bottomSheet}>
+              {/* Poignée de glissement */}
+              <TouchableOpacity
+                style={styles.handleBar}
+                onPress={() => setBottomSheetExpanded(!bottomSheetExpanded)}
+              >
+                <View style={styles.handle} />
+                {!bottomSheetExpanded && messagesChat.length > 0 && (
+                  <Text style={styles.previewText} numberOfLines={1}>
+                    {messagesChat[messagesChat.length - 1].content}
+                  </Text>
+                )}
+              </TouchableOpacity>
 
-            {/* Résultats */}
-            <ResultsList
-              lieux={lieux}
-              lieuSelectionne={lieuSelectionne}
-              sectionTitle={t.results}
-              onSelectLieu={obtenirItineraire}
-              onAjouterFavori={ajouterFavori}
-            />
+              {bottomSheetExpanded && (
+                <ScrollView
+                  ref={scrollRef}
+                  style={styles.sheetContent}
+                  showsVerticalScrollIndicator={false}
+                  nestedScrollEnabled
+                >
+                  <ChatSection
+                    messages={messagesChat}
+                    aiAssistantLabel={t.aiAssistant}
+                    onClear={() => { setMessagesChat([]); setLieux([]); setItineraire(null); setLieuSelectionne(null); setBottomSheetExpanded(false); }}
+                  />
+                  <ResultsList
+                    lieux={lieux}
+                    lieuSelectionne={lieuSelectionne}
+                    sectionTitle={t.results}
+                    onSelectLieu={obtenirItineraire}
+                    onAjouterFavori={ajouterFavori}
+                  />
+                  {itineraire && (
+                    <TransportModes modeTransport={modeTransport} onChangerMode={changerModeTransport} t={t} />
+                  )}
+                  {itineraire && lieuSelectionne && (
+                    <DirectionsPanel
+                      itineraire={itineraire} lieuSelectionne={lieuSelectionne} langue={langue}
+                      voixActivee={voixActivee} navigationEnCours={navigationEnCours}
+                      enTrainDeParler={enTrainDeParler} etapeActuelle={etapeActuelle}
+                      vitesseActuelle={vitesseActuelle} alerteVitesse={alerteVitesse}
+                      modeTransport={modeTransport} limitesVitesse={LIMITES_VITESSE} t={t}
+                      onToggleVoix={() => setVoixActivee(!voixActivee)}
+                      onStartNav={demarrerNavigation} onStopNav={arreterNavigation}
+                      onLireEtape={lireEtape}
+                    />
+                  )}
+                  {chargement && (
+                    <View style={styles.loadingContainer}>
+                      <ActivityIndicator size="large" color={COULEURS.violet} />
+                      <Text style={styles.loadingText}>{t.searching}</Text>
+                    </View>
+                  )}
+                  <View style={{ height: 16 }} />
+                </ScrollView>
+              )}
+            </View>
+          )}
 
-            {/* Modes de transport (uniquement quand on a un itinéraire) */}
-            {itineraire && (
-              <TransportModes modeTransport={modeTransport} onChangerMode={changerModeTransport} t={t} />
-            )}
-
-            {/* Itinéraire */}
-            {itineraire && lieuSelectionne && (
-              <DirectionsPanel
-                itineraire={itineraire}
-                lieuSelectionne={lieuSelectionne}
-                langue={langue}
-                voixActivee={voixActivee}
-                navigationEnCours={navigationEnCours}
-                enTrainDeParler={enTrainDeParler}
-                etapeActuelle={etapeActuelle}
-                vitesseActuelle={vitesseActuelle}
-                alerteVitesse={alerteVitesse}
-                modeTransport={modeTransport}
-                limitesVitesse={LIMITES_VITESSE}
-                t={t}
-                onToggleVoix={() => setVoixActivee(!voixActivee)}
-                onStartNav={demarrerNavigation}
-                onStopNav={arreterNavigation}
-                onLireEtape={lireEtape}
-              />
-            )}
-
-            {/* Favoris */}
-            {!itineraire && favoris.length > 0 && !hasContent && (
-              <FavoritesSection
-                favoris={favoris}
-                title={t.favorites}
-                onNavigate={obtenirItineraire}
-                onDelete={supprimerFavori}
-              />
-            )}
-
-            {/* Suggestions ORVIA (écran d'accueil) */}
-            {showSuggestions && (
+          {/* Suggestions ORVIA (quand pas de contenu) */}
+          {showSuggestions && (
+            <View style={styles.suggestionsPanel}>
               <OrviaSuggestions langue={langue} onSelectSuggestion={handleSelectMode} />
-            )}
+            </View>
+          )}
+        </View>
 
-            {/* Chargement */}
-            {chargement && (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={COULEURS.violet} />
-                <Text style={styles.loadingText}>{t.searching}</Text>
-              </View>
-            )}
-
-            <View style={styles.bottomSpacer} />
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-
-      {/* Barre d'input ORVIA en bas (chat + micro) */}
-      <OrviaInputBar
-        langue={langue}
-        value={recherche}
-        onChangeText={setRecherche}
-        onSend={(text) => rechercherIA(text)}
-        onOpenChat={() => setModalChatVisible(true)}
-        chargement={chargement}
-      />
+        {/* Barre d'input ORVIA en bas */}
+        <OrviaInputBar
+          langue={langue}
+          value={recherche}
+          onChangeText={setRecherche}
+          onSend={(text) => rechercherIA(text)}
+          onOpenChat={() => setModalChatVisible(true)}
+          chargement={chargement}
+        />
+      </View>
 
       {/* Modal Chat */}
       <ChatModal
@@ -489,25 +484,66 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COULEURS.fondPrincipal,
   },
-  safeArea: {
-    flex: 1,
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'space-between',
   },
-  keyboardView: {
-    flex: 1,
+  headerOverlay: {
+    backgroundColor: COULEURS.fondPrincipal + 'E6',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
-  mainContent: {
+  bottomArea: {
     flex: 1,
+    justifyContent: 'flex-end',
+  },
+  contextPanel: {
+    backgroundColor: COULEURS.fondPrincipal + 'F0',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: SCREEN_HEIGHT * 0.35,
+  },
+  bottomSheet: {
+    backgroundColor: COULEURS.fondPrincipal + 'F5',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: SCREEN_HEIGHT * 0.45,
+    overflow: 'hidden',
+  },
+  handleBar: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COULEURS.texteSecondaire,
+    marginBottom: 4,
+  },
+  previewText: {
+    fontSize: 13,
+    color: COULEURS.texteSecondaire,
+    marginTop: 4,
+  },
+  sheetContent: {
+    paddingBottom: 8,
+  },
+  suggestionsPanel: {
+    backgroundColor: COULEURS.fondPrincipal + 'F0',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: SCREEN_HEIGHT * 0.35,
+    paddingBottom: 4,
   },
   loadingContainer: {
     alignItems: 'center',
-    paddingVertical: 40,
+    paddingVertical: 20,
   },
   loadingText: {
-    marginTop: 12,
+    marginTop: 8,
     fontSize: 14,
     color: COULEURS.texteSecondaire,
-  },
-  bottomSpacer: {
-    height: 20,
   },
 });
