@@ -43,7 +43,7 @@ const COULEURS = {
 // === TRADUCTIONS ===
 const traductions = {
   fr: {
-    appName: 'City Guide',
+    appName: 'ORVIA',
     slogan: 'Ton guide urbain intelligent',
     searchPlaceholder: 'Où veux-tu aller ?',
     walking: 'À pied',
@@ -52,7 +52,7 @@ const traductions = {
     favorites: 'Favoris',
     results: 'Résultats',
     routeTo: 'Itinéraire vers',
-    aiTitle: 'City Guide IA',
+    aiTitle: 'ORVIA Guide',
     aiSubtitle: 'Ton guide urbain personnel',
     trySaying: 'Essaie de dire :',
     example1: '"Trouve un resto cool"',
@@ -70,7 +70,7 @@ const traductions = {
     permissionDenied: 'Permission refusée',
     permissionMessage: 'L\'accès à la localisation est nécessaire.',
     errorOccurred: 'Oups, une erreur s\'est produite.',
-    aiAssistant: 'Guide IA',
+    aiAssistant: 'ORVIA Guide',
     voiceEnabled: 'Voix activée',
     voiceDisabled: 'Voix off',
     startNavigation: 'C\'est parti !',
@@ -81,10 +81,10 @@ const traductions = {
     modeCreator: 'Mode Créateur',
     modeSecrets: 'Secrets Locaux',
     modeFoodie: 'Mode Foodie',
-    talkToGuide: 'Parle à ton guide',
+    talkToGuide: 'Parle à ORVIA',
   },
   en: {
-    appName: 'City Guide',
+    appName: 'ORVIA',
     slogan: 'Your smart urban guide',
     searchPlaceholder: 'Where do you want to go?',
     walking: 'Walk',
@@ -93,7 +93,7 @@ const traductions = {
     favorites: 'Favorites',
     results: 'Results',
     routeTo: 'Route to',
-    aiTitle: 'City Guide AI',
+    aiTitle: 'ORVIA Guide',
     aiSubtitle: 'Your personal urban guide',
     trySaying: 'Try saying:',
     example1: '"Find a cool restaurant"',
@@ -111,7 +111,7 @@ const traductions = {
     permissionDenied: 'Permission denied',
     permissionMessage: 'Location access is required.',
     errorOccurred: 'Oops, something went wrong.',
-    aiAssistant: 'AI Guide',
+    aiAssistant: 'ORVIA Guide',
     voiceEnabled: 'Voice on',
     voiceDisabled: 'Voice off',
     startNavigation: 'Let\'s go!',
@@ -122,7 +122,7 @@ const traductions = {
     modeCreator: 'Creator Mode',
     modeSecrets: 'Local Secrets',
     modeFoodie: 'Foodie Mode',
-    talkToGuide: 'Talk to your guide',
+    talkToGuide: 'Talk to ORVIA',
   }
 };
 
