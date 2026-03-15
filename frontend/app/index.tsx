@@ -541,12 +541,21 @@ export default function Index() {
 
   // === MODES DE VIE ===
   const modesVie = [
+    { id: 'conduite', icon: 'car-sport', label: langue === 'fr' ? 'Conduite' : 'Driving', query: langue === 'fr' ? 'Aide-moi à conduire' : 'Help me drive', color: '#EF4444' },
     { id: 'sortir', icon: 'moon', label: langue === 'fr' ? 'Sortir' : 'Go out', query: langue === 'fr' ? 'Je veux sortir ce soir' : 'I want to go out tonight', color: '#8B5CF6' },
     { id: 'plan', icon: 'calendar', label: langue === 'fr' ? 'Ma journée' : 'My day', query: langue === 'fr' ? 'Plan ma journée' : 'Plan my day', color: '#3B82F6' },
     { id: 'creator', icon: 'camera', label: langue === 'fr' ? 'Créateur' : 'Creator', query: langue === 'fr' ? 'Je veux faire un shooting' : 'I want to do a photoshoot', color: '#EC4899' },
-    { id: 'calm', icon: 'leaf', label: langue === 'fr' ? 'Détente' : 'Relax', query: langue === 'fr' ? 'Je veux me détendre' : 'I want to relax', color: '#10B981' },
-    { id: 'foodie', icon: 'restaurant', label: 'Foodie', query: langue === 'fr' ? 'Je veux bien manger' : 'I want to eat well', color: '#F59E0B' },
-    { id: 'code', icon: 'car-sport', label: langue === 'fr' ? 'Code Route' : 'Driving', query: langue === 'fr' ? 'Apprends-moi le code de la route' : 'Teach me driving rules', color: '#EF4444' },
+    { id: 'urgence', icon: 'warning', label: langue === 'fr' ? 'Urgence' : 'Emergency', query: langue === 'fr' ? 'Urgence accident' : 'Emergency accident', color: '#F59E0B' },
+  ];
+  
+  // === SOUS-MODES CONDUITE ===
+  const modesConduite = [
+    { id: 'trafic', icon: 'analytics', label: langue === 'fr' ? 'Trafic' : 'Traffic', query: langue === 'fr' ? 'Y a des embouteillages?' : 'Any traffic jams?' },
+    { id: 'essence', icon: 'flame', label: langue === 'fr' ? 'Essence' : 'Fuel', query: langue === 'fr' ? 'Trouve une station essence' : 'Find a gas station' },
+    { id: 'parking', icon: 'car', label: 'Parking', query: langue === 'fr' ? 'Trouve un parking' : 'Find parking' },
+    { id: 'code', icon: 'book', label: langue === 'fr' ? 'Code' : 'Rules', query: langue === 'fr' ? 'Quiz code de la route' : 'Driving rules quiz' },
+    { id: 'pays', icon: 'globe', label: langue === 'fr' ? 'Pays' : 'Country', query: langue === 'fr' ? 'Code de la route en Allemagne' : 'Driving rules in Germany' },
+    { id: 'meteo', icon: 'rainy', label: langue === 'fr' ? 'Météo' : 'Weather', query: langue === 'fr' ? 'Conseils conduite sous la pluie' : 'Driving tips in rain' },
   ];
 
   const modesTransport = [
@@ -626,6 +635,28 @@ export default function Index() {
                 >
                   <Ionicons name={mode.icon as any} size={16} color={mode.color} />
                   <Text style={[styles.modeText, { color: mode.color }]}>{mode.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* === ASSISTANT CONDUITE === */}
+          <View style={styles.conduiteSection}>
+            <Text style={styles.conduiteSectionTitle}>
+              {langue === 'fr' ? '🚗 Assistant Conduite' : '🚗 Driving Assistant'}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {modesConduite.map((mode) => (
+                <TouchableOpacity
+                  key={mode.id}
+                  style={styles.conduiteChip}
+                  onPress={() => {
+                    setRecherche(mode.query);
+                    rechercherIA();
+                  }}
+                >
+                  <Ionicons name={mode.icon as any} size={14} color={COULEURS.rouge} />
+                  <Text style={styles.conduiteChipText}>{mode.label}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -1209,6 +1240,35 @@ const styles = StyleSheet.create({
   },
   userText: {
     color: '#fff',
+  },
+
+  // Section Assistant Conduite
+  conduiteSection: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  conduiteSectionTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COULEURS.rouge,
+    marginBottom: 8,
+  },
+  conduiteChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: COULEURS.fondSecondaire,
+    borderRadius: 16,
+    marginRight: 8,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: COULEURS.rouge,
+  },
+  conduiteChipText: {
+    color: COULEURS.textePrincipal,
+    fontSize: 11,
+    fontWeight: '500',
   },
 
   // Résultats
