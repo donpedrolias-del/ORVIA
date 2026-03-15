@@ -34,6 +34,7 @@ import OrviaSuggestions from '../src/components/OrviaSuggestions';
 import OrviaInputBar from '../src/components/OrviaInputBar';
 import OrviaMap from '../src/components/OrviaMap';
 import NavigationPanel from '../src/components/NavigationPanel';
+import NavigationView from '../src/components/NavigationView';
 
 // === Constantes ===
 import { COULEURS } from '../src/constants/colors';
@@ -344,6 +345,42 @@ export default function Index() {
   const showSuggestions = !hasContent && activeSection === 'none' && !chargement;
 
   // === RENDU ===
+  // MODE NAVIGATION PLEIN ÉCRAN
+  if (navigationEnCours && itineraire && lieuSelectionne) {
+    const navMapComponent = (
+      <OrviaMap
+        userLocation={mapUserLocation}
+        markers={[{
+          id: 'destination',
+          latitude: lieuSelectionne.lat,
+          longitude: lieuSelectionne.lon,
+          title: lieuSelectionne.name,
+          color: COULEURS.rouge,
+        }]}
+        route={mapRoute}
+        selectedMarkerId="destination"
+      />
+    );
+
+    return (
+      <NavigationView
+        langue={langue}
+        itineraire={itineraire}
+        destinationName={lieuSelectionne.name}
+        etapeActuelle={etapeActuelle}
+        vitesseActuelle={vitesseActuelle}
+        alerteVitesse={alerteVitesse}
+        voixActivee={voixActivee}
+        enTrainDeParler={enTrainDeParler}
+        modeTransport={modeTransport}
+        onStop={arreterNavigation}
+        onToggleVoix={() => setVoixActivee(!voixActivee)}
+        onNextStep={() => lireEtape(etapeActuelle + 1)}
+        onPrevStep={() => lireEtape(Math.max(0, etapeActuelle - 1))}
+        mapComponent={navMapComponent}
+      />
+    );
+  }
   return (
     <View style={styles.container}>
       {/* Carte en plein écran */}
@@ -446,16 +483,31 @@ export default function Index() {
                     <TransportModes modeTransport={modeTransport} onChangerMode={changerModeTransport} t={t} />
                   )}
                   {itineraire && lieuSelectionne && (
-                    <DirectionsPanel
-                      itineraire={itineraire} lieuSelectionne={lieuSelectionne} langue={langue}
-                      voixActivee={voixActivee} navigationEnCours={navigationEnCours}
-                      enTrainDeParler={enTrainDeParler} etapeActuelle={etapeActuelle}
-                      vitesseActuelle={vitesseActuelle} alerteVitesse={alerteVitesse}
-                      modeTransport={modeTransport} limitesVitesse={LIMITES_VITESSE} t={t}
-                      onToggleVoix={() => setVoixActivee(!voixActivee)}
-                      onStartNav={demarrerNavigation} onStopNav={arreterNavigation}
-                      onLireEtape={lireEtape}
-                    />
+                    <View style={styles.routeSummary}>
+                      <View style={styles.routeInfo}>
+                        <Text style={styles.routeDest} numberOfLines={1}>📍 {lieuSelectionne.name}</Text>
+                        <View style={styles.routeStats}>
+                          <View style={styles.routeStat}>
+                            <Ionicons name="time" size={16} color={COULEURS.violet} />
+                            <Text style={styles.routeStatText}>
+                              {Math.round(itineraire.duration / 60)} min
+                            </Text>
+                          </View>
+                          <View style={styles.routeStat}>
+                            <Ionicons name="map" size={16} color={COULEURS.violet} />
+                            <Text style={styles.routeStatText}>
+                              {itineraire.distance < 1000 ? `${Math.round(itineraire.distance)} m` : `${(itineraire.distance / 1000).toFixed(1)} km`}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <TouchableOpacity style={styles.startNavBtnBig} onPress={demarrerNavigation}>
+                        <Ionicons name="navigate" size={20} color="#fff" />
+                        <Text style={styles.startNavBtnText}>
+                          {langue === 'fr' ? "C'est parti !" : "Let's go!"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                   {chargement && (
                     <View style={styles.loadingContainer}>
@@ -568,5 +620,49 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 14,
     color: COULEURS.texteSecondaire,
+  },
+  routeSummary: {
+    margin: 16,
+    marginTop: 4,
+    backgroundColor: COULEURS.fondSecondaire,
+    borderRadius: 16,
+    padding: 16,
+  },
+  routeInfo: {
+    marginBottom: 14,
+  },
+  routeDest: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COULEURS.textePrincipal,
+    marginBottom: 8,
+  },
+  routeStats: {
+    flexDirection: 'row',
+    gap: 20,
+  },
+  routeStat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  routeStatText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COULEURS.textePrincipal,
+  },
+  startNavBtnBig: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COULEURS.vert,
+    borderRadius: 14,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  startNavBtnText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
