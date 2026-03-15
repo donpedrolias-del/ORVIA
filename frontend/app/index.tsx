@@ -546,6 +546,7 @@ export default function Index() {
     { id: 'creator', icon: 'camera', label: langue === 'fr' ? 'Créateur' : 'Creator', query: langue === 'fr' ? 'Je veux faire un shooting' : 'I want to do a photoshoot', color: '#EC4899' },
     { id: 'calm', icon: 'leaf', label: langue === 'fr' ? 'Détente' : 'Relax', query: langue === 'fr' ? 'Je veux me détendre' : 'I want to relax', color: '#10B981' },
     { id: 'foodie', icon: 'restaurant', label: 'Foodie', query: langue === 'fr' ? 'Je veux bien manger' : 'I want to eat well', color: '#F59E0B' },
+    { id: 'code', icon: 'car-sport', label: langue === 'fr' ? 'Code Route' : 'Driving', query: langue === 'fr' ? 'Apprends-moi le code de la route' : 'Teach me driving rules', color: '#EF4444' },
   ];
 
   const modesTransport = [
