@@ -513,25 +513,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerOverlay: {
-    backgroundColor: COULEURS.fondPrincipal + 'E6',
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
+    backgroundColor: COULEURS.fondPrincipal + 'CC',
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
   },
   bottomArea: {
     flex: 1,
     justifyContent: 'flex-end',
   },
   contextPanel: {
-    backgroundColor: COULEURS.fondPrincipal + 'F0',
+    backgroundColor: COULEURS.fondPrincipal + 'EE',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: SCREEN_HEIGHT * 0.35,
+    maxHeight: SCREEN_HEIGHT * 0.30,
   },
   bottomSheet: {
-    backgroundColor: COULEURS.fondPrincipal + 'F5',
+    backgroundColor: COULEURS.fondPrincipal + 'F2',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: SCREEN_HEIGHT * 0.45,
+    maxHeight: SCREEN_HEIGHT * 0.40,
     overflow: 'hidden',
   },
   handleBar: {
@@ -555,10 +555,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   suggestionsPanel: {
-    backgroundColor: COULEURS.fondPrincipal + 'F0',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: SCREEN_HEIGHT * 0.35,
+    backgroundColor: COULEURS.fondPrincipal + 'DD',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     paddingBottom: 4,
   },
   loadingContainer: {
