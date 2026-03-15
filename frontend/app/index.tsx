@@ -44,24 +44,24 @@ const COULEURS = {
 const traductions = {
   fr: {
     appName: 'ORVIA',
-    slogan: 'Ton guide urbain intelligent',
-    searchPlaceholder: 'Où veux-tu aller ?',
+    slogan: 'Assistant de vie urbain',
+    searchPlaceholder: 'Que veux-tu faire ?',
     walking: 'À pied',
     driving: 'Voiture',
     cycling: 'Vélo',
     favorites: 'Favoris',
-    results: 'Résultats',
+    results: 'Suggestions',
     routeTo: 'Itinéraire vers',
-    aiTitle: 'ORVIA Guide',
-    aiSubtitle: 'Ton guide urbain personnel',
-    trySaying: 'Essaie de dire :',
-    example1: '"Trouve un resto cool"',
-    example2: '"Spot photo pour Instagram"',
-    example3: '"Endroit secret du coin"',
-    example4: '"Café calme pour travailler"',
+    aiTitle: 'ORVIA',
+    aiSubtitle: 'Ton assistant de vie urbain',
+    trySaying: 'Dis-moi ce que tu veux faire :',
+    example1: '"Je veux sortir ce soir"',
+    example2: '"Plan ma journée de samedi"',
+    example3: '"Je suis fatigué, un endroit calme"',
+    example4: '"Je veux faire un shooting"',
     languages: 'FR / EN',
     position: 'Position',
-    searching: 'Je cherche...',
+    searching: 'Je réfléchis...',
     addedToFavorites: 'Ajouté aux favoris !',
     success: 'Succès',
     error: 'Erreur',
@@ -70,7 +70,7 @@ const traductions = {
     permissionDenied: 'Permission refusée',
     permissionMessage: 'L\'accès à la localisation est nécessaire.',
     errorOccurred: 'Oups, une erreur s\'est produite.',
-    aiAssistant: 'ORVIA Guide',
+    aiAssistant: 'ORVIA',
     voiceEnabled: 'Voix activée',
     voiceDisabled: 'Voix off',
     startNavigation: 'C\'est parti !',
@@ -78,31 +78,34 @@ const traductions = {
     home: 'Maison',
     work: 'Travail',
     addFavorite: 'Ajouter un favori',
-    modeCreator: 'Mode Créateur',
-    modeSecrets: 'Secrets Locaux',
-    modeFoodie: 'Mode Foodie',
+    modeCreator: 'Créateur',
+    modeSecrets: 'Secrets',
+    modeFoodie: 'Foodie',
+    modeSocial: 'Sortir',
+    modeCalm: 'Détente',
+    modePlan: 'Ma journée',
     talkToGuide: 'Parle à ORVIA',
   },
   en: {
     appName: 'ORVIA',
-    slogan: 'Your smart urban guide',
-    searchPlaceholder: 'Where do you want to go?',
+    slogan: 'Urban life assistant',
+    searchPlaceholder: 'What do you want to do?',
     walking: 'Walk',
     driving: 'Drive',
     cycling: 'Bike',
     favorites: 'Favorites',
-    results: 'Results',
+    results: 'Suggestions',
     routeTo: 'Route to',
-    aiTitle: 'ORVIA Guide',
-    aiSubtitle: 'Your personal urban guide',
-    trySaying: 'Try saying:',
-    example1: '"Find a cool restaurant"',
-    example2: '"Photo spot for Instagram"',
-    example3: '"Local hidden gem"',
-    example4: '"Quiet café to work"',
+    aiTitle: 'ORVIA',
+    aiSubtitle: 'Your urban life assistant',
+    trySaying: 'Tell me what you want to do:',
+    example1: '"I want to go out tonight"',
+    example2: '"Plan my Saturday"',
+    example3: '"I\'m tired, somewhere quiet"',
+    example4: '"I want to do a photoshoot"',
     languages: 'FR / EN',
     position: 'Position',
-    searching: 'Searching...',
+    searching: 'Thinking...',
     addedToFavorites: 'Added to favorites!',
     success: 'Success',
     error: 'Error',
@@ -111,7 +114,7 @@ const traductions = {
     permissionDenied: 'Permission denied',
     permissionMessage: 'Location access is required.',
     errorOccurred: 'Oops, something went wrong.',
-    aiAssistant: 'ORVIA Guide',
+    aiAssistant: 'ORVIA',
     voiceEnabled: 'Voice on',
     voiceDisabled: 'Voice off',
     startNavigation: 'Let\'s go!',
@@ -119,9 +122,12 @@ const traductions = {
     home: 'Home',
     work: 'Work',
     addFavorite: 'Add favorite',
-    modeCreator: 'Creator Mode',
-    modeSecrets: 'Local Secrets',
-    modeFoodie: 'Foodie Mode',
+    modeCreator: 'Creator',
+    modeSecrets: 'Secrets',
+    modeFoodie: 'Foodie',
+    modeSocial: 'Go out',
+    modeCalm: 'Relax',
+    modePlan: 'My day',
     talkToGuide: 'Talk to ORVIA',
   }
 };
@@ -420,12 +426,13 @@ export default function Index() {
     return `${Math.floor(minutes / 60)}h ${minutes % 60}min`;
   };
 
-  // === MODES SPÉCIAUX ===
-  const modesSpeciaux = [
-    { id: 'creator', icon: 'camera', label: langue === 'fr' ? 'Spot Photo' : 'Photo Spot', query: langue === 'fr' ? 'Trouve un spot photo' : 'Find a photo spot' },
-    { id: 'secrets', icon: 'compass', label: langue === 'fr' ? 'Secrets' : 'Secrets', query: langue === 'fr' ? 'Montre-moi un endroit cool caché' : 'Show me a cool hidden place' },
-    { id: 'foodie', icon: 'restaurant', label: 'Foodie', query: langue === 'fr' ? 'Un super resto du coin' : 'A great local restaurant' },
-    { id: 'coffee', icon: 'cafe', label: langue === 'fr' ? 'Café' : 'Coffee', query: langue === 'fr' ? 'Un café calme' : 'A quiet café' },
+  // === MODES DE VIE ===
+  const modesVie = [
+    { id: 'sortir', icon: 'moon', label: langue === 'fr' ? 'Sortir' : 'Go out', query: langue === 'fr' ? 'Je veux sortir ce soir' : 'I want to go out tonight', color: '#8B5CF6' },
+    { id: 'plan', icon: 'calendar', label: langue === 'fr' ? 'Ma journée' : 'My day', query: langue === 'fr' ? 'Plan ma journée' : 'Plan my day', color: '#3B82F6' },
+    { id: 'creator', icon: 'camera', label: langue === 'fr' ? 'Créateur' : 'Creator', query: langue === 'fr' ? 'Je veux faire un shooting' : 'I want to do a photoshoot', color: '#EC4899' },
+    { id: 'calm', icon: 'leaf', label: langue === 'fr' ? 'Détente' : 'Relax', query: langue === 'fr' ? 'Je veux me détendre' : 'I want to relax', color: '#10B981' },
+    { id: 'foodie', icon: 'restaurant', label: 'Foodie', query: langue === 'fr' ? 'Je veux bien manger' : 'I want to eat well', color: '#F59E0B' },
   ];
 
   const modesTransport = [
@@ -491,20 +498,20 @@ export default function Index() {
             </TouchableOpacity>
           </View>
 
-          {/* === MODES SPÉCIAUX === */}
+          {/* === MODES DE VIE === */}
           <View style={styles.modesContainer}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {modesSpeciaux.map((mode) => (
+              {modesVie.map((mode) => (
                 <TouchableOpacity
                   key={mode.id}
-                  style={styles.modeChip}
+                  style={[styles.modeChip, { borderColor: mode.color }]}
                   onPress={() => {
                     setRecherche(mode.query);
                     rechercherIA();
                   }}
                 >
-                  <Ionicons name={mode.icon as any} size={16} color={COULEURS.violet} />
-                  <Text style={styles.modeText}>{mode.label}</Text>
+                  <Ionicons name={mode.icon as any} size={16} color={mode.color} />
+                  <Text style={[styles.modeText, { color: mode.color }]}>{mode.label}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
