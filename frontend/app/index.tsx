@@ -19,11 +19,12 @@ import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Speech from 'expo-speech';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const { width, height } = Dimensions.get('window');
 
-// Translations
+// Traductions
 const translations = {
   fr: {
     appName: 'Pathfinder IA',
@@ -61,6 +62,17 @@ const translations = {
     hotel: 'Hôtel',
     gasStation: 'Station',
     supermarket: 'Supermarché',
+    // Traductions pour la navigation vocale
+    voiceEnabled: 'Voix activée',
+    voiceDisabled: 'Voix désactivée',
+    startNavigation: 'Démarrer la navigation',
+    stopNavigation: 'Arrêter',
+    navigationStarted: 'Navigation démarrée vers',
+    youHaveArrived: 'Vous êtes arrivé à destination',
+    inMeters: 'Dans %d mètres',
+    inKilometers: 'Dans %d kilomètres',
+    nextStep: 'Prochaine étape',
+    stepOf: 'Étape %d sur %d',
   },
   en: {
     appName: 'Pathfinder AI',
@@ -98,6 +110,17 @@ const translations = {
     hotel: 'Hotel',
     gasStation: 'Gas station',
     supermarket: 'Supermarket',
+    // Voice navigation translations
+    voiceEnabled: 'Voice enabled',
+    voiceDisabled: 'Voice disabled',
+    startNavigation: 'Start navigation',
+    stopNavigation: 'Stop',
+    navigationStarted: 'Navigation started to',
+    youHaveArrived: 'You have arrived at your destination',
+    inMeters: 'In %d meters',
+    inKilometers: 'In %d kilometers',
+    nextStep: 'Next step',
+    stepOf: 'Step %d of %d',
   }
 };
 
@@ -142,11 +165,11 @@ interface AIResponse {
 }
 
 export default function Index() {
-  // Language state
+  // État de la langue
   const [language, setLanguage] = useState<Language>('fr');
   const t = translations[language];
   
-  // State
+  // États de l'application
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [locationPermission, setLocationPermission] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -159,6 +182,12 @@ export default function Index() {
   const [showChat, setShowChat] = useState(false);
   const [favorites, setFavorites] = useState<Place[]>([]);
   const [sessionId] = useState(() => `session_${Date.now()}`);
+  
+  // États pour la navigation vocale
+  const [voiceEnabled, setVoiceEnabled] = useState(true); // Voix activée par défaut
+  const [isNavigating, setIsNavigating] = useState(false); // Navigation en cours
+  const [currentStepIndex, setCurrentStepIndex] = useState(0); // Étape actuelle
+  const [isSpeaking, setIsSpeaking] = useState(false); // En train de parler
   
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -177,18 +206,163 @@ export default function Index() {
     loadLanguage();
   }, []);
 
-  // Toggle language
+  // Changer la langue
   const toggleLanguage = async () => {
     const newLang = language === 'fr' ? 'en' : 'fr';
     setLanguage(newLang);
     try {
       await AsyncStorage.setItem('app_language', newLang);
     } catch (error) {
-      console.error('Error saving language:', error);
+      console.error('Erreur sauvegarde langue:', error);
     }
   };
 
-  // Initialize
+  // ==================== FONCTIONS DE NAVIGATION VOCALE ====================
+  
+  // Fonction pour parler un texte
+  const parler = async (texte: string) => {
+    if (!voiceEnabled) return;
+    
+    try {
+      // Arrêter toute parole en cours
+      await Speech.stop();
+      setIsSpeaking(true);
+      
+      await Speech.speak(texte, {
+        language: language === 'fr' ? 'fr-FR' : 'en-US',
+        pitch: 1.0,
+        rate: 0.9, // Légèrement plus lent pour une meilleure compréhension
+        onDone: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      });
+    } catch (error) {
+      console.error('Erreur de synthèse vocale:', error);
+      setIsSpeaking(false);
+    }
+  };
+
+  // Formater la distance pour la voix
+  const formaterDistanceVocale = (metres: number): string => {
+    if (language === 'fr') {
+      if (metres < 100) {
+        return `Dans ${Math.round(metres)} mètres`;
+      } else if (metres < 1000) {
+        return `Dans ${Math.round(metres / 10) * 10} mètres`;
+      } else {
+        return `Dans ${(metres / 1000).toFixed(1)} kilomètres`;
+      }
+    } else {
+      if (metres < 100) {
+        return `In ${Math.round(metres)} meters`;
+      } else if (metres < 1000) {
+        return `In ${Math.round(metres / 10) * 10} meters`;
+      } else {
+        return `In ${(metres / 1000).toFixed(1)} kilometers`;
+      }
+    }
+  };
+
+  // Démarrer la navigation vocale
+  const demarrerNavigation = async () => {
+    if (!directions || !selectedPlace) return;
+    
+    setIsNavigating(true);
+    setCurrentStepIndex(0);
+    
+    // Annonce de départ
+    const messageDepart = language === 'fr' 
+      ? `Navigation démarrée vers ${selectedPlace.name}. ${formaterDistanceVocale(directions.distance)} au total.`
+      : `Navigation started to ${selectedPlace.name}. ${formaterDistanceVocale(directions.distance)} total.`;
+    
+    await parler(messageDepart);
+    
+    // Lire la première instruction après un délai
+    setTimeout(() => {
+      if (directions.steps.length > 0) {
+        lireInstruction(0);
+      }
+    }, 3000);
+  };
+
+  // Lire une instruction de navigation
+  const lireInstruction = async (index: number) => {
+    if (!directions || !isNavigating) return;
+    
+    const etapes = directions.steps;
+    if (index >= etapes.length) {
+      // Arrivée à destination
+      const messageArrivee = language === 'fr' 
+        ? 'Vous êtes arrivé à destination.'
+        : 'You have arrived at your destination.';
+      await parler(messageArrivee);
+      setIsNavigating(false);
+      return;
+    }
+    
+    const etape = etapes[index];
+    setCurrentStepIndex(index);
+    
+    // Construire le message vocal
+    const distanceVocale = formaterDistanceVocale(etape.distance);
+    const messageEtape = language === 'fr'
+      ? `${distanceVocale}. ${etape.instruction}`
+      : `${distanceVocale}. ${etape.instruction}`;
+    
+    await parler(messageEtape);
+  };
+
+  // Passer à l'étape suivante
+  const etapeSuivante = () => {
+    if (!directions || !isNavigating) return;
+    
+    const nouvelIndex = currentStepIndex + 1;
+    if (nouvelIndex < directions.steps.length) {
+      lireInstruction(nouvelIndex);
+    } else {
+      // Arrivée
+      const messageArrivee = language === 'fr' 
+        ? 'Vous êtes arrivé à destination.'
+        : 'You have arrived at your destination.';
+      parler(messageArrivee);
+      setIsNavigating(false);
+    }
+  };
+
+  // Arrêter la navigation vocale
+  const arreterNavigation = async () => {
+    setIsNavigating(false);
+    setCurrentStepIndex(0);
+    await Speech.stop();
+    setIsSpeaking(false);
+  };
+
+  // Basculer la voix on/off
+  const basculerVoix = async () => {
+    const nouvelEtat = !voiceEnabled;
+    setVoiceEnabled(nouvelEtat);
+    
+    if (!nouvelEtat) {
+      await Speech.stop();
+      setIsSpeaking(false);
+    }
+    
+    // Feedback vocal si activé
+    if (nouvelEtat) {
+      const message = language === 'fr' ? 'Voix activée' : 'Voice enabled';
+      parler(message);
+    }
+  };
+
+  // Relire l'instruction actuelle
+  const relireInstruction = () => {
+    if (directions && isNavigating) {
+      lireInstruction(currentStepIndex);
+    }
+  };
+
+  // ==================== FIN FONCTIONS NAVIGATION VOCALE ====================
+
+  // Initialiser
   useEffect(() => {
     requestLocationPermission();
     loadFavorites();
@@ -586,9 +760,10 @@ export default function Index() {
             </View>
           )}
 
-          {/* Directions */}
+          {/* Directions avec Navigation Vocale */}
           {directions && selectedPlace && (
             <View style={styles.directionsContainer}>
+              {/* En-tête des directions */}
               <View style={styles.directionsHeader}>
                 <Text style={styles.sectionTitle}>{t.routeTo} {selectedPlace.name}</Text>
                 <View style={styles.directionsSummary}>
@@ -602,21 +777,144 @@ export default function Index() {
                   </View>
                 </View>
               </View>
+
+              {/* Contrôles de Navigation Vocale */}
+              <View style={styles.voiceControlsContainer}>
+                {/* Bouton Activer/Désactiver la voix */}
+                <TouchableOpacity
+                  style={[
+                    styles.voiceToggleButton,
+                    voiceEnabled && styles.voiceToggleButtonActive
+                  ]}
+                  onPress={basculerVoix}
+                >
+                  <Ionicons 
+                    name={voiceEnabled ? "volume-high" : "volume-mute"} 
+                    size={20} 
+                    color={voiceEnabled ? "#fff" : "#666"} 
+                  />
+                  <Text style={[
+                    styles.voiceToggleText,
+                    voiceEnabled && styles.voiceToggleTextActive
+                  ]}>
+                    {voiceEnabled ? t.voiceEnabled : t.voiceDisabled}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Boutons de navigation */}
+                {!isNavigating ? (
+                  <TouchableOpacity
+                    style={styles.startNavigationButton}
+                    onPress={demarrerNavigation}
+                  >
+                    <Ionicons name="play" size={20} color="#fff" />
+                    <Text style={styles.startNavigationText}>{t.startNavigation}</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.navigationActiveControls}>
+                    <TouchableOpacity
+                      style={styles.stopNavigationButton}
+                      onPress={arreterNavigation}
+                    >
+                      <Ionicons name="stop" size={20} color="#fff" />
+                      <Text style={styles.stopNavigationText}>{t.stopNavigation}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+
+              {/* Indicateur de navigation en cours */}
+              {isNavigating && (
+                <View style={styles.navigationStatusContainer}>
+                  <View style={styles.navigationStatusHeader}>
+                    <Ionicons 
+                      name={isSpeaking ? "volume-high" : "navigate"} 
+                      size={24} 
+                      color="#4A90D9" 
+                    />
+                    <Text style={styles.navigationStatusText}>
+                      {language === 'fr' 
+                        ? `Étape ${currentStepIndex + 1} sur ${directions.steps.length}`
+                        : `Step ${currentStepIndex + 1} of ${directions.steps.length}`
+                      }
+                    </Text>
+                  </View>
+                  
+                  {/* Instruction actuelle en grand */}
+                  {directions.steps[currentStepIndex] && (
+                    <View style={styles.currentInstructionContainer}>
+                      <Text style={styles.currentInstructionText}>
+                        {directions.steps[currentStepIndex].instruction}
+                      </Text>
+                      <Text style={styles.currentInstructionDistance}>
+                        {formatDistance(directions.steps[currentStepIndex].distance)}
+                      </Text>
+                    </View>
+                  )}
+
+                  {/* Boutons de contrôle */}
+                  <View style={styles.navigationControlButtons}>
+                    <TouchableOpacity
+                      style={styles.navControlButton}
+                      onPress={relireInstruction}
+                    >
+                      <Ionicons name="refresh" size={24} color="#4A90D9" />
+                      <Text style={styles.navControlButtonText}>
+                        {language === 'fr' ? 'Relire' : 'Repeat'}
+                      </Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      style={[styles.navControlButton, styles.navControlButtonPrimary]}
+                      onPress={etapeSuivante}
+                    >
+                      <Ionicons name="arrow-forward" size={24} color="#fff" />
+                      <Text style={[styles.navControlButtonText, { color: '#fff' }]}>
+                        {language === 'fr' ? 'Suivant' : 'Next'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
               
+              {/* Liste des étapes */}
               <View style={styles.stepsContainer}>
                 {directions.steps.map((step, index) => (
-                  <View key={index} style={styles.stepItem}>
+                  <TouchableOpacity 
+                    key={index} 
+                    style={[
+                      styles.stepItem,
+                      isNavigating && index === currentStepIndex && styles.stepItemActive
+                    ]}
+                    onPress={() => {
+                      if (isNavigating) {
+                        setCurrentStepIndex(index);
+                        lireInstruction(index);
+                      }
+                    }}
+                  >
                     <View style={styles.stepIndicator}>
-                      <View style={styles.stepDot} />
+                      <View style={[
+                        styles.stepDot,
+                        isNavigating && index === currentStepIndex && styles.stepDotActive
+                      ]} />
                       {index < directions.steps.length - 1 && <View style={styles.stepLine} />}
                     </View>
                     <View style={styles.stepContent}>
-                      <Text style={styles.stepInstruction}>{step.instruction}</Text>
+                      <Text style={[
+                        styles.stepInstruction,
+                        isNavigating && index === currentStepIndex && styles.stepInstructionActive
+                      ]}>
+                        {step.instruction}
+                      </Text>
                       <Text style={styles.stepDistance}>
                         {formatDistance(step.distance)} • {formatDuration(step.duration)}
                       </Text>
                     </View>
-                  </View>
+                    {isNavigating && index === currentStepIndex && (
+                      <Ionicons name="volume-high" size={20} color="#4A90D9" />
+                    )}
+                  </TouchableOpacity>
                 ))}
               </View>
             </View>
@@ -1037,6 +1335,145 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#999',
     marginTop: 4,
+  },
+  // Styles pour l'étape active
+  stepItemActive: {
+    backgroundColor: '#F0F7FF',
+    borderRadius: 8,
+    marginHorizontal: -8,
+    paddingHorizontal: 8,
+  },
+  stepDotActive: {
+    backgroundColor: '#27AE60',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+  },
+  stepInstructionActive: {
+    color: '#4A90D9',
+    fontWeight: '600',
+  },
+  // Styles pour les contrôles de navigation vocale
+  voiceControlsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E8E8E8',
+  },
+  voiceToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#F5F5F5',
+    gap: 6,
+  },
+  voiceToggleButtonActive: {
+    backgroundColor: '#4A90D9',
+  },
+  voiceToggleText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+  },
+  voiceToggleTextActive: {
+    color: '#fff',
+  },
+  startNavigationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#27AE60',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    gap: 8,
+  },
+  startNavigationText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  navigationActiveControls: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  stopNavigationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E74C3C',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    gap: 8,
+  },
+  stopNavigationText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  navigationStatusContainer: {
+    backgroundColor: '#F0F7FF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+  },
+  navigationStatusHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+  },
+  navigationStatusText: {
+    fontSize: 14,
+    color: '#4A90D9',
+    fontWeight: '600',
+  },
+  currentInstructionContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 16,
+    marginBottom: 12,
+  },
+  currentInstructionText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+    lineHeight: 26,
+  },
+  currentInstructionDistance: {
+    fontSize: 16,
+    color: '#4A90D9',
+    fontWeight: '500',
+    marginTop: 8,
+  },
+  navigationControlButtons: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
+  },
+  navControlButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 25,
+    backgroundColor: '#fff',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#4A90D9',
+  },
+  navControlButtonPrimary: {
+    backgroundColor: '#4A90D9',
+    borderColor: '#4A90D9',
+  },
+  navControlButtonText: {
+    fontSize: 14,
+    color: '#4A90D9',
+    fontWeight: '600',
   },
   favoritesContainer: {
     margin: 16,
