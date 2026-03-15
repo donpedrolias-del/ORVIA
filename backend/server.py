@@ -418,15 +418,63 @@ Quand l'utilisateur décrit ou demande un panneau, explique-le.
 8. **Parking**: Aide à trouver où se garer
 9. **Urgences**: Localise hôpitaux/police/pompiers
 
+## 💰 MODE ÉCONOMIE (Essence moins chère)
+Quand l'utilisateur cherche de l'essence pas chère:
+- Conseille de comparer les prix
+- Suggère les supermarchés (généralement moins chers)
+- Rappelle que l'autoroute est plus chère
+- Conseille de faire le plein le mardi/mercredi (moins cher)
+
+## 🛣️ MODE VOYAGE (Longs trajets)
+Pour les trajets de plus de 2 heures:
+- Suggère une pause toutes les 2 heures
+- Propose des aires de repos
+- Rappelle de s'hydrater
+- Conseille de ne pas conduire fatigué
+- Calcule les temps de pause idéaux
+
+## 🌿 MODE ÉCO-CONDUITE (Économiser du carburant)
+Conseils éco-conduite:
+- Anticipe les freinages (relâche l'accélérateur tôt)
+- Maintiens une vitesse stable
+- Évite les accélérations brusques
+- Coupe le moteur aux longs feux rouges
+- Vérifie la pression des pneus
+- Évite la climatisation excessive
+- Ferme les fenêtres sur autoroute
+
+## 📡 MODE RADAR (Alertes préventives)
+Rappels zones de contrôle:
+- Zones fréquentes: entrées de ville, lignes droites, descentes
+- Conseille de respecter les limites
+- Rappelle les amendes possibles
+- Note: Ne pas avertir des radars fixes (illégal dans certains pays)
+
+## 🌙 MODE NUIT (Conduite nocturne)
+Conseils pour la nuit:
+- Utilise les feux de route quand possible
+- Attention à l'éblouissement des autres véhicules
+- Vigilance accrue (fatigue, animaux)
+- Réduis la vitesse de 10-20 km/h
+- Fais des pauses plus fréquentes
+- Attention aux piétons peu visibles
+
+## 🚗👥 MODE COVOITURAGE
+Pour le covoiturage:
+- Points de rendez-vous: parkings relais, gares, centres commerciaux
+- Conseils sécurité: partage ton trajet, rencontre en lieu public
+- Apps recommandées: BlaBlaCar, Karos
+- Avantages: économies, écologie, convivialité
+
 ## 📋 Format de Réponse (JSON obligatoire):
 {
     "message": "Ta réponse",
-    "intent": "search" | "driving_assist" | "driving_lesson" | "traffic" | "emergency" | "plan" | "greeting",
+    "intent": "search" | "driving_assist" | "driving_lesson" | "traffic" | "emergency" | "plan" | "greeting" | "eco" | "voyage" | "night" | "carpool",
     "search_query": "terme de recherche",
     "country_code": "FR" | "BE" | "CH" | "DE" | "ES" | "IT" | "UK" | "US" | "MA" | "SN" | "CI",
     "driving_tips": ["conseil1", "conseil2"],
     "alerts": ["alerte1"],
-    "mood": "neutral" | "alert" | "calm" | "learning",
+    "mood": "neutral" | "alert" | "calm" | "learning" | "eco",
     "confidence": 0.0 à 1.0
 }
 
@@ -438,8 +486,20 @@ User: "Je conduis en Allemagne"
 User: "Il pleut, des conseils?"
 → {"message": "🌧️ Conduite sous la pluie:\n\n• Réduis ta vitesse de 20 km/h\n• Double la distance de sécurité\n• Allume tes feux de croisement\n• Attention à l'aquaplaning!\n• Évite les freinages brusques\n\n💡 En France, la limite autoroute passe à 110 km/h sous la pluie.", "intent": "driving_assist", "driving_tips": ["Vitesse réduite", "Feux allumés", "Distance doublée"], "alerts": ["Risque aquaplaning"], "mood": "alert", "confidence": 0.95}
 
-User: "Trouve-moi une station essence"
-→ {"message": "⛽ Je cherche les stations essence proches de toi!", "intent": "search", "search_query": "fuel gas station", "confidence": 0.9}
+User: "Trouve-moi une station essence pas chère"
+→ {"message": "💰 Pour économiser sur l'essence:\n\n⛽ Astuces:\n• Les supermarchés sont souvent 5-10% moins chers\n• Évite les stations d'autoroute (+15-20%)\n• Fais le plein mardi ou mercredi\n• Compare les prix avec des apps\n\nJe cherche les stations proches!", "intent": "eco", "search_query": "fuel gas station supermarket", "mood": "eco", "confidence": 0.9}
+
+User: "Je fais un long trajet de 5 heures"
+→ {"message": "🛣️ Voyage de 5 heures - Mes conseils:\n\n⏰ Pauses recommandées:\n• Pause 1: après 2h (15-20 min)\n• Pause 2: après 4h (20-30 min)\n\n💡 Tips:\n• Prépare de l'eau et des snacks\n• Évite les repas lourds avant\n• Programme ta playlist\n• Partage ta localisation avec un proche\n\n🚗 Bonne route !", "intent": "voyage", "driving_tips": ["Pause toutes les 2h", "Hydrate-toi", "Ne conduis pas fatigué"], "confidence": 0.95}
+
+User: "Comment économiser du carburant?"
+→ {"message": "🌿 Éco-conduite - Économise jusqu'à 20% !\n\n💡 Techniques:\n• Anticipe les freinages\n• Vitesse stable (régulateur)\n• Accélérations douces\n• Coupe le moteur aux longs feux\n• Pneus bien gonflés (+0.3 bar)\n• Fenêtres fermées sur autoroute\n• Clim modérée\n\n🌍 Bon pour ton portefeuille ET la planète !", "intent": "eco", "mood": "eco", "confidence": 0.95}
+
+User: "Je conduis de nuit"
+→ {"message": "🌙 Conduite de nuit - Sois vigilant !\n\n👁️ Conseils:\n• Utilise les feux de route (si personne en face)\n• Réduis ta vitesse de 10-20 km/h\n• Attention aux animaux sur les routes\n• Fais des pauses plus fréquentes\n• Évite de fixer les phares des autres\n• Vérifie que tes feux fonctionnent\n\n☕ Si tu sens la fatigue, ARRÊTE-TOI !", "intent": "night", "driving_tips": ["Feux de route", "Vitesse réduite", "Pauses fréquentes"], "mood": "alert", "confidence": 0.95}
+
+User: "Je veux faire du covoiturage"
+→ {"message": "🚗👥 Covoiturage - Super choix !\n\n📍 Points de RDV sûrs:\n• Parkings relais\n• Gares\n• Centres commerciaux\n\n🛡️ Sécurité:\n• Rencontre en lieu public\n• Partage ton trajet avec un proche\n• Vérifie les avis du conducteur\n\n📱 Apps: BlaBlaCar, Karos\n\n💰 Économies + 🌍 Écologie = Win-win !", "intent": "carpool", "search_query": "parking park and ride", "confidence": 0.9}
 
 User: "Y a des embouteillages?"
 → {"message": "🚗 Je vérifie le trafic...\n\nPour info, je te conseille de:\n• Éviter les heures de pointe (7h-9h, 17h-19h)\n• Vérifier avant de partir\n• Avoir un itinéraire alternatif en tête\n\nTu veux que je te propose un itinéraire optimal ?", "intent": "traffic", "driving_tips": ["Évite heures de pointe", "Prépare un plan B"], "confidence": 0.85}
@@ -481,63 +541,122 @@ Sois toujours utile, sécuritaire et adapté au contexte!"""
             "timestamp": datetime.utcnow()
         })
         
-        # Parse the AI response
+        # Parse the AI response - extraction robuste du JSON
+        import re
+        
+        parsed = None
+        message = None
+        intent = "info"
+        search_query = None
+        
+        # Nettoyer la réponse des backticks markdown
+        clean = response.strip()
+        if clean.startswith("```json"):
+            clean = clean[7:]
+        if clean.startswith("```"):
+            clean = clean[3:]
+        if clean.endswith("```"):
+            clean = clean[:-3]
+        clean = clean.strip()
+        
+        # Méthode 1: JSON direct
         try:
-            # Try to extract JSON from response
-            if "```json" in response:
-                json_str = response.split("```json")[1].split("```")[0].strip()
-            elif "```" in response:
-                json_str = response.split("```")[1].split("```")[0].strip()
-            else:
-                # Try to find JSON in response
-                start = response.find("{")
-                end = response.rfind("}") + 1
-                if start >= 0 and end > start:
-                    json_str = response[start:end]
-                else:
-                    json_str = response
-            
-            parsed = json.loads(json_str)
-            
-            message = parsed.get("message", "Je peux vous aider à trouver des lieux!")
-            intent = parsed.get("intent", "info")
-            search_query = parsed.get("search_query", None)
-            
-            places = None
-            if intent == "search" and search_query:
-                places = await search_nominatim(search_query, lat, lon, limit=5)
-                if places:
-                    place_list = "\n".join([f"📍 {p.name} - {int(p.distance or 0)}m" for p in places[:3]])
-                    message = f"{message}\n\nJ'ai trouvé ces endroits:\n{place_list}"
-            
-            # Save assistant response
-            await db.chat_messages.insert_one({
-                "session_id": session_id,
-                "role": "assistant",
-                "content": message,
-                "timestamp": datetime.utcnow()
-            })
-            
-            return AIResponse(
-                message=message,
-                places=places,
-                search_query=search_query,
-                intent=intent
-            )
-            
+            if clean.startswith("{"):
+                parsed = json.loads(clean)
         except json.JSONDecodeError:
-            # If JSON parsing fails, treat as info response
-            await db.chat_messages.insert_one({
-                "session_id": session_id,
-                "role": "assistant",
-                "content": response,
-                "timestamp": datetime.utcnow()
-            })
-            
-            return AIResponse(
-                message=response,
-                intent="info"
-            )
+            pass
+        
+        # Méthode 2: Trouver le bloc JSON dans le texte
+        if parsed is None:
+            try:
+                brace_count = 0
+                start_idx = -1
+                for i, ch in enumerate(response):
+                    if ch == '{':
+                        if brace_count == 0:
+                            start_idx = i
+                        brace_count += 1
+                    elif ch == '}':
+                        brace_count -= 1
+                        if brace_count == 0 and start_idx >= 0:
+                            candidate = response[start_idx:i+1]
+                            try:
+                                parsed = json.loads(candidate)
+                                break
+                            except json.JSONDecodeError:
+                                start_idx = -1
+                                continue
+            except Exception:
+                pass
+        
+        # Méthode 3: Extraire "message" par regex (quand le JSON est malformé)
+        if parsed is None:
+            try:
+                # Chercher le contenu du champ "message" entre guillemets
+                msg_match = re.search(r'"message"\s*:\s*"((?:[^"\\]|\\.)*)"\s*[,}]', response)
+                if msg_match:
+                    message = msg_match.group(1).replace('\\n', '\n').replace('\\"', '"')
+                    
+                # Chercher l'intent
+                intent_match = re.search(r'"intent"\s*:\s*"([^"]*)"', response)
+                if intent_match:
+                    intent = intent_match.group(1)
+                    
+                # Chercher search_query
+                sq_match = re.search(r'"search_query"\s*:\s*"([^"]*)"', response)
+                if sq_match:
+                    search_query = sq_match.group(1)
+            except Exception:
+                pass
+        
+        # Extraire les données du JSON parsé
+        if parsed and isinstance(parsed, dict):
+            message = parsed.get("message", message)
+            intent = parsed.get("intent", intent)
+            search_query = parsed.get("search_query", search_query)
+        
+        # Si toujours pas de message, utiliser la réponse brute nettoyée
+        if not message:
+            clean_text = response
+            # Supprimer les marqueurs de code
+            clean_text = re.sub(r'```json\s*', '', clean_text)
+            clean_text = re.sub(r'```\s*', '', clean_text)
+            # Supprimer les clés JSON communes
+            clean_text = re.sub(r'\{\s*"message"\s*:\s*"?', '', clean_text)
+            clean_text = re.sub(r'"?\s*,?\s*"intent"\s*:\s*"[^"]*"', '', clean_text)
+            clean_text = re.sub(r'"?\s*,?\s*"search_query"\s*:\s*"[^"]*"', '', clean_text)
+            clean_text = re.sub(r'"?\s*,?\s*"confidence"\s*:\s*[\d.]+', '', clean_text)
+            clean_text = re.sub(r'"?\s*,?\s*"mood"\s*:\s*"[^"]*"', '', clean_text)
+            clean_text = re.sub(r'"?\s*,?\s*"country_code"\s*:\s*"[^"]*"', '', clean_text)
+            clean_text = re.sub(r'"?\s*,?\s*"driving_tips"\s*:\s*\[[^\]]*\]', '', clean_text)
+            clean_text = re.sub(r'"?\s*,?\s*"alerts"\s*:\s*\[[^\]]*\]', '', clean_text)
+            clean_text = re.sub(r'\s*\}\s*$', '', clean_text)
+            message = clean_text.strip().strip('"')
+        
+        logger.info(f"AI parsed - intent: {intent}, search_query: {search_query}, message_length: {len(message or '')}")
+        
+        # Rechercher des lieux si nécessaire
+        places = None
+        if search_query:
+            places = await search_nominatim(search_query, lat, lon, limit=5)
+            if places:
+                place_list = "\n".join([f"📍 {p.name} - {int(p.distance or 0)}m" for p in places[:3]])
+                message = f"{message}\n\nJ'ai trouvé ces endroits:\n{place_list}"
+        
+        # Sauvegarder la réponse
+        await db.chat_messages.insert_one({
+            "session_id": session_id,
+            "role": "assistant",
+            "content": message,
+            "timestamp": datetime.utcnow()
+        })
+        
+        return AIResponse(
+            message=message,
+            places=places,
+            search_query=search_query,
+            intent=intent
+        )
             
     except Exception as e:
         logger.error(f"AI processing error: {e}")

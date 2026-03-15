@@ -10,7 +10,7 @@ import sys
 from typing import Dict, Any, List
 
 # Use production URL from frontend env
-BASE_URL = "https://pathfinder-ia.preview.emergentagent.com/api"
+BASE_URL = "https://orvia-city-guide.preview.emergentagent.com/api"
 
 class APITester:
     def __init__(self):
@@ -96,10 +96,10 @@ class APITester:
             self.log_result("Place Search API", False, None, str(e))
             return None
     
-    def test_ai_query(self):
-        """Test POST /api/ai/query - AI assistant"""
+    def test_ai_query_general(self):
+        """Test POST /api/ai/query - General AI query"""
         test_data = {
-            "query": "trouve un café proche",
+            "query": "Je veux sortir ce soir",
             "lat": 48.8566,
             "lon": 2.3522,
             "session_id": "test_session"
@@ -114,27 +114,89 @@ class APITester:
             missing_fields = [f for f in required_fields if f not in ai_response]
             
             if not missing_fields:
-                # Check if message is in French
+                message = ai_response['message']
+                intent = ai_response['intent']
+                
+                # CRITICAL CHECK: Verify message is clean (no JSON artifacts)
+                has_json_artifacts = (
+                    "```json" in message or
+                    message.strip().startswith("{") or
+                    "}" in message.strip()[-5:] or
+                    '"message"' in message or
+                    '"intent"' in message
+                )
+                
+                # Verify French response
+                is_french_text = len(message) > 10 and not has_json_artifacts
+                
+                success = not has_json_artifacts and is_french_text
+                
+                self.log_result("AI Query (General) - Clean Response", success, {
+                    "message_preview": message[:100] + "..." if len(message) > 100 else message,
+                    "intent": intent,
+                    "has_json_artifacts": has_json_artifacts,
+                    "message_length": len(message)
+                }, "Message contains JSON artifacts or is not clean French text" if not success else None)
+                
+                return ai_response if success else None
+            else:
+                self.log_result("AI Query (General) - Clean Response", False, ai_response, f"Missing required fields: {missing_fields}")
+                return None
+            
+        except Exception as e:
+            self.log_result("AI Query (General) - Clean Response", False, None, str(e))
+            return None
+    
+    def test_ai_query_search_intent(self):
+        """Test POST /api/ai/query - Search intent with places"""
+        test_data = {
+            "query": "trouve un restaurant italien proche",
+            "lat": 48.8566,
+            "lon": 2.3522,
+            "session_id": "test_session2"
+        }
+        
+        try:
+            response = self.session.post(f"{BASE_URL}/ai/query", json=test_data)
+            response.raise_for_status()
+            ai_response = response.json()
+            
+            required_fields = ['message', 'intent']
+            missing_fields = [f for f in required_fields if f not in ai_response]
+            
+            if not missing_fields:
                 message = ai_response['message']
                 intent = ai_response['intent']
                 places = ai_response.get('places', [])
                 
-                # Verify French response (basic check)
-                french_indicators = any(word in message.lower() for word in ['café', 'trouvé', 'proche', 'restaurant', 'pharmacie'])
+                # CRITICAL CHECK: Verify message is clean (no JSON artifacts)
+                has_json_artifacts = (
+                    "```json" in message or
+                    message.strip().startswith("{") or
+                    "}" in message.strip()[-5:] or
+                    '"message"' in message or
+                    '"intent"' in message
+                )
                 
-                self.log_result("AI Query Endpoint", True, {
-                    "message": message,
+                # Check if places are returned for search intent
+                places_returned = isinstance(places, list) and len(places) > 0
+                
+                success = not has_json_artifacts and (intent == "search" or places_returned)
+                
+                self.log_result("AI Query (Search Intent)", success, {
+                    "message_preview": message[:100] + "..." if len(message) > 100 else message,
                     "intent": intent,
                     "places_returned": len(places) if places else 0,
-                    "french_response": french_indicators
-                })
-                return ai_response
+                    "has_json_artifacts": has_json_artifacts
+                }, "Message contains JSON artifacts or no places returned for search" if not success else None)
+                
+                return ai_response if success else None
             else:
-                self.log_result("AI Query Endpoint", False, ai_response, f"Missing required fields: {missing_fields}")
+                self.log_result("AI Query (Search Intent)", False, ai_response, f"Missing required fields: {missing_fields}")
                 return None
             
         except Exception as e:
-            self.log_result("AI Query Endpoint", False, None, str(e))
+            self.log_result("AI Query (Search Intent)", False, None, str(e))
             return None
     
     def test_directions(self):
@@ -260,14 +322,15 @@ class APITester:
     
     def run_all_tests(self):
         """Run all API tests"""
-        print(f"🚀 Starting Pathfinder IA Backend API Tests")
+        print(f"🚀 Starting ORVIA City Guide Backend API Tests")
         print(f"🌐 Base URL: {BASE_URL}")
         print("=" * 60)
         
         # Test in order specified in the review request
         self.test_root_endpoint()
+        self.test_ai_query_general()  # CRITICAL: Clean message field test
+        self.test_ai_query_search_intent()  # CRITICAL: Search intent with places
         self.test_place_search()
-        self.test_ai_query()
         self.test_directions()
         self.test_favorites_crud()
         

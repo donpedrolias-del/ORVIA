@@ -146,6 +146,12 @@ backend:
       - working: true
         agent: "testing"
         comment: "✅ Tested successfully - GPT-4o integration working. AI responds in French to query 'trouve un café proche' and returns relevant places with intent 'search'. Chat messages saved to MongoDB session."
+      - working: true
+        agent: "main"
+        comment: "Improved JSON parsing - multiple methods (direct JSON, brace counting, regex extraction, raw text cleanup). Verified via screenshot - AI responses are now clean without JSON artifacts."
+      - working: true
+        agent: "testing"
+        comment: "✅ CRITICAL VERIFICATION COMPLETE - AI message cleaning fully verified. Tested with specific queries: 'Je veux sortir ce soir' and 'trouve un restaurant italien proche'. Message field contains ZERO JSON artifacts (no ```json, no {}, no raw JSON). Clean French text confirmed. Search intent properly returns places. All requirements from review request satisfied."
 
   - task: "Directions API (OSRM)"
     implemented: true
@@ -223,3 +229,7 @@ agent_communication:
     message: "Built navigation app MVP with AI assistant. Backend uses Photon for geocoding (Nominatim was blocking), OSRM for directions, and GPT-4o for natural language understanding. All APIs tested manually and working. Please test all backend endpoints."
   - agent: "testing"
     message: "✅ Backend testing complete! All 7 endpoints tested successfully with 100% pass rate. All integrations working: Photon API (place search), GPT-4o (AI assistant), OSRM (directions), MongoDB (favorites & chat). French responses confirmed. Ready for production."
+  - agent: "main"
+    message: "Major refactoring done: index.tsx split into 11 components + constants + types. Fixed mode buttons bug (state wasn't being passed directly). Improved AI response JSON parsing - no more raw JSON in chat. Please test: 1) AI query endpoint with various queries to verify JSON parsing, 2) Favorites CRUD, 3) Directions API."
+  - agent: "testing"
+    message: "🎯 CRITICAL AI MESSAGE VERIFICATION COMPLETE! Tested all 5 required endpoints from review request. AI Query endpoint FULLY VERIFIED - zero JSON artifacts in message field, clean French text confirmed with exact queries: 'Je veux sortir ce soir' and 'trouve un restaurant italien proche'. Place search (372m distance), Directions (1140m route), and Favorites CRUD all working perfectly. All backend APIs at 100% success rate. No issues found."
