@@ -22,6 +22,7 @@ import * as Speech from 'expo-speech';
 // === Composants ===
 import Header from '../src/components/Header';
 import QuickActions, { ActiveSection } from '../src/components/QuickActions';
+import QuickFavorites from '../src/components/QuickFavorites';
 import DriveAssistant from '../src/components/DriveAssistant';
 import TransportModes from '../src/components/TransportModes';
 import ChatSection from '../src/components/ChatSection';
@@ -35,6 +36,7 @@ import OrviaInputBar from '../src/components/OrviaInputBar';
 import OrviaMap from '../src/components/OrviaMap';
 import NavigationPanel from '../src/components/NavigationPanel';
 import NavigationView from '../src/components/NavigationView';
+import SearchHistory, { saveSearchToHistory } from '../src/components/SearchHistory';
 
 // === Constantes ===
 import { COULEURS } from '../src/constants/colors';
@@ -80,6 +82,10 @@ export default function Index() {
   const [surveillanceVitesse] = useState(true);
   const locationSubscription = useRef<Location.LocationSubscription | null>(null);
 
+  // Boussole
+  const [heading, setHeading] = useState(0);
+  const headingSubscription = useRef<Location.LocationSubscription | null>(null);
+
   // UI
   const [activeSection, setActiveSection] = useState<ActiveSection>('none');
   const [modalChatVisible, setModalChatVisible] = useState(false);
@@ -87,6 +93,7 @@ export default function Index() {
   const [parkingResults, setParkingResults] = useState<ParkingResult[]>([]);
   const [parkingLoading, setParkingLoading] = useState(false);
   const [bottomSheetExpanded, setBottomSheetExpanded] = useState(false);
+  const [showSearchHistory, setShowSearchHistory] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   // === INITIALISATION ===
@@ -121,7 +128,25 @@ export default function Index() {
     try {
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setLocalisation(loc);
+      // Démarrer le suivi de la boussole
+      demarrerBoussole();
     } catch (e) { /* ignore */ }
+  };
+
+  // === BOUSSOLE ===
+  const demarrerBoussole = async () => {
+    try {
+      if (headingSubscription.current) return;
+      headingSubscription.current = await Location.watchHeadingAsync((headingData) => {
+        if (headingData.trueHeading >= 0) {
+          setHeading(Math.round(headingData.trueHeading));
+        } else if (headingData.magHeading >= 0) {
+          setHeading(Math.round(headingData.magHeading));
+        }
+      }) as any;
+    } catch (e) {
+      console.log('Boussole non disponible:', e);
+    }
   };
 
   // === SURVEILLANCE VITESSE ===
@@ -246,9 +271,13 @@ export default function Index() {
     setLieuSelectionne(null);
     setItineraire(null);
     setBottomSheetExpanded(true);
+    setShowSearchHistory(false);
 
     const msgUser: MessageChat = { id: `msg_${Date.now()}`, role: 'user', content: q };
     setMessagesChat((prev) => [...prev, msgUser]);
+
+    // Sauvegarder dans l'historique
+    saveSearchToHistory(q, undefined, 'text');
 
     try {
       const r = await axios.post(`${API_URL}/api/ai/query`, {
@@ -276,6 +305,16 @@ export default function Index() {
     setLieuSelectionne(lieu);
     setActiveSection('none');
     setBottomSheetExpanded(true);
+    setShowSearchHistory(false);
+    
+    // Sauvegarder dans l'historique
+    saveSearchToHistory(lieu.name, {
+      name: lieu.name,
+      display_name: lieu.display_name,
+      lat: lieu.lat,
+      lon: lieu.lon,
+    }, 'navigation');
+    
     try {
       const r = await axios.post(`${API_URL}/api/directions`, {
         start_lat: localisation.coords.latitude, start_lon: localisation.coords.longitude,
@@ -359,6 +398,7 @@ export default function Index() {
         }]}
         route={mapRoute}
         selectedMarkerId="destination"
+        heading={heading}
       />
     );
 
@@ -389,6 +429,7 @@ export default function Index() {
         markers={mapMarkers}
         route={mapRoute}
         selectedMarkerId={lieuSelectionne?.id}
+        heading={heading}
       />
 
       {/* UI Overlay */}
@@ -417,6 +458,14 @@ export default function Index() {
             {/* Actions rapides sur la carte */}
             <View style={{ pointerEvents: 'box-none' as any }}>
               <QuickActions langue={langue} activeSection={activeSection} onSelect={handleQuickAction} />
+              <QuickFavorites
+                langue={langue}
+                userLocation={mapUserLocation}
+                onNavigate={(dest) => {
+                  setLieuSelectionne({ ...dest, type: 'favorite' });
+                  obtenirItineraire(dest);
+                }}
+              />
             </View>
           </>
         )}
@@ -521,8 +570,21 @@ export default function Index() {
             </View>
           )}
 
+          {/* Historique de recherche */}
+          <SearchHistory
+            langue={langue}
+            visible={showSearchHistory && !hasContent}
+            onSelectHistory={(query) => {
+              setRecherche(query);
+              rechercherIA(query);
+            }}
+            onNavigateToPlace={(place) => {
+              obtenirItineraire({ ...place, type: 'history' });
+            }}
+          />
+
           {/* Suggestions ORVIA (quand pas de contenu) */}
-          {showSuggestions && (
+          {showSuggestions && !showSearchHistory && (
             <View style={styles.suggestionsPanel}>
               <OrviaSuggestions langue={langue} onSelectSuggestion={handleSelectMode} />
             </View>
@@ -533,9 +595,24 @@ export default function Index() {
         <OrviaInputBar
           langue={langue}
           value={recherche}
-          onChangeText={setRecherche}
+          onChangeText={(text) => {
+            setRecherche(text);
+            // Afficher l'historique quand on commence à taper ou focus
+            if (!text && !hasContent) {
+              setShowSearchHistory(true);
+            }
+          }}
           onSend={(text) => rechercherIA(text)}
           onOpenChat={() => setModalChatVisible(true)}
+          onFocus={() => {
+            if (!hasContent) {
+              setShowSearchHistory(true);
+            }
+          }}
+          onBlur={() => {
+            // Cacher l'historique après un délai pour permettre le clic
+            setTimeout(() => setShowSearchHistory(false), 200);
+          }}
           chargement={chargement}
         />
       </View>

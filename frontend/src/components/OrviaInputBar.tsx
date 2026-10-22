@@ -19,6 +19,8 @@ interface OrviaInputBarProps {
   onSend: (text?: string) => void;
   onOpenChat: () => void;
   chargement: boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }
 
 export default function OrviaInputBar({
@@ -28,6 +30,8 @@ export default function OrviaInputBar({
   onSend,
   onOpenChat,
   chargement,
+  onFocus,
+  onBlur,
 }: OrviaInputBarProps) {
   const [isListening, setIsListening] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
@@ -158,6 +162,8 @@ export default function OrviaInputBar({
             onChangeText={onChangeText}
             onSubmitEditing={handleSend}
             returnKeyType="send"
+            onFocus={onFocus}
+            onBlur={onBlur}
           />
         </View>
 

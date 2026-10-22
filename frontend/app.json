@@ -13,7 +13,8 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "ORVIA utilise ta position pour te guider",
         "NSSpeechRecognitionUsageDescription": "ORVIA utilise la reconnaissance vocale pour tes commandes"
-      }
+      },
+      "bundleIdentifier": "com.emergent.orviacityguide.fl25w4"
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +25,8 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
-      ]
+      ],
+      "package": "com.emergent.orviacityguide.fl25w4"
     },
     "web": {
       "bundler": "metro",

@@ -8,7 +8,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from typing import List, Optional
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 import httpx
 import json
 
@@ -106,12 +106,46 @@ class FavoritePlaceCreate(BaseModel):
     lat: float
     lon: float
 
+class QuickFavorite(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    type: str  # "home" ou "work"
+    name: str
+    display_name: str
+    lat: float
+    lon: float
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class QuickFavoriteCreate(BaseModel):
+    type: str  # "home" ou "work"
+    name: str
+    display_name: str
+    lat: float
+    lon: float
+
 class ChatMessage(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     session_id: str
     role: str  # user, assistant
     content: str
     timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+class SearchHistory(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    query: str
+    place_name: Optional[str] = None
+    place_display_name: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    search_type: str = "text"  # text, place, navigation
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+class SearchHistoryCreate(BaseModel):
+    query: str
+    place_name: Optional[str] = None
+    place_display_name: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    search_type: str = "text"
 
 class ParkingSearchRequest(BaseModel):
     lat: float
@@ -136,10 +170,10 @@ class ParkingPlace(BaseModel):
 # ==================== HELPER FUNCTIONS ====================
 
 async def search_nominatim(query: str, lat: Optional[float] = None, lon: Optional[float] = None, limit: int = 5) -> List[Place]:
-    """Search for places using Photon (Komoot) - more permissive than Nominatim"""
+    """Search for places using Nominatim (OpenStreetMap)"""
     import asyncio
     
-    headers = {"User-Agent": "PathfinderIA/1.0"}
+    headers = {"User-Agent": "ORVIA-CityGuide/1.0"}
     
     # Retry logic
     max_retries = 2
@@ -150,54 +184,44 @@ async def search_nominatim(query: str, lat: Optional[float] = None, lon: Optiona
                 await asyncio.sleep(1)
             
             async with httpx.AsyncClient() as client:
-                # Use Photon API (Komoot) - more permissive
+                # Use Nominatim API
                 params = {
                     "q": query,
+                    "format": "json",
                     "limit": limit,
-                    "lang": "fr"
+                    "addressdetails": 1
                 }
                 
-                # Add location bias if available
+                # Add viewbox bias if available (bias results towards user location)
                 if lat is not None and lon is not None:
-                    params["lat"] = lat
-                    params["lon"] = lon
+                    offset = 0.5  # ~50km
+                    params["viewbox"] = f"{lon-offset},{lat+offset},{lon+offset},{lat-offset}"
+                    params["bounded"] = 0  # Don't strictly bound, just prefer
                 
                 response = await client.get(
-                    "https://photon.komoot.io/api/",
+                    "https://nominatim.openstreetmap.org/search",
                     params=params,
                     headers=headers,
                     timeout=15
                 )
                 
                 if response.status_code != 200:
-                    logger.warning(f"Photon API returned {response.status_code}")
+                    logger.warning(f"Nominatim API returned {response.status_code}")
                     continue
                 
                 data = response.json()
-                features = data.get("features", [])
                 
                 places = []
-                for f in features:
-                    props = f.get("properties", {})
-                    coords = f.get("geometry", {}).get("coordinates", [0, 0])
-                    
-                    # Build display name
-                    name = props.get("name", props.get("street", "Lieu inconnu"))
-                    city = props.get("city", props.get("locality", ""))
-                    country = props.get("country", "")
-                    display_parts = [name]
-                    if city:
-                        display_parts.append(city)
-                    if country:
-                        display_parts.append(country)
-                    display_name = ", ".join(display_parts)
+                for item in data:
+                    name = item.get("name", item.get("display_name", "").split(",")[0])
+                    display_name = item.get("display_name", name)
                     
                     place = Place(
                         name=name,
                         display_name=display_name,
-                        lat=coords[1],  # GeoJSON is [lon, lat]
-                        lon=coords[0],
-                        type=props.get("osm_value", "place")
+                        lat=float(item.get("lat", 0)),
+                        lon=float(item.get("lon", 0)),
+                        type=item.get("type", "place")
                     )
                     
                     # Calculate distance if we have user coordinates
@@ -218,7 +242,7 @@ async def search_nominatim(query: str, lat: Optional[float] = None, lon: Optiona
                 return places
                 
         except Exception as e:
-            logger.error(f"Photon search error (attempt {attempt + 1}): {e}")
+            logger.error(f"Nominatim search error (attempt {attempt + 1}): {e}")
             if attempt < max_retries - 1:
                 await asyncio.sleep(1)
                 continue
@@ -1062,6 +1086,103 @@ async def delete_favorite(favorite_id: str):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Favori non trouvé")
     return {"message": "Favori supprimé"}
+
+# ==================== QUICK FAVORITES (HOME/WORK) ====================
+
+@api_router.get("/quick-favorites", response_model=List[QuickFavorite])
+async def get_quick_favorites():
+    """Get all quick favorites (home/work)"""
+    quick_favs = await db.quick_favorites.find().to_list(10)
+    return [QuickFavorite(**f) for f in quick_favs]
+
+@api_router.get("/quick-favorites/{fav_type}", response_model=Optional[QuickFavorite])
+async def get_quick_favorite(fav_type: str):
+    """Get a specific quick favorite (home or work)"""
+    if fav_type not in ["home", "work"]:
+        raise HTTPException(status_code=400, detail="Type invalide. Utilisez 'home' ou 'work'")
+    fav = await db.quick_favorites.find_one({"type": fav_type})
+    if fav:
+        return QuickFavorite(**fav)
+    return None
+
+@api_router.post("/quick-favorites", response_model=QuickFavorite)
+async def set_quick_favorite(request: QuickFavoriteCreate):
+    """Set or update a quick favorite (home/work)"""
+    if request.type not in ["home", "work"]:
+        raise HTTPException(status_code=400, detail="Type invalide. Utilisez 'home' ou 'work'")
+    
+    # Upsert - update if exists, create if not
+    quick_fav = QuickFavorite(**request.dict())
+    await db.quick_favorites.update_one(
+        {"type": request.type},
+        {"$set": quick_fav.dict()},
+        upsert=True
+    )
+    return quick_fav
+
+@api_router.delete("/quick-favorites/{fav_type}")
+async def delete_quick_favorite(fav_type: str):
+    """Delete a quick favorite"""
+    if fav_type not in ["home", "work"]:
+        raise HTTPException(status_code=400, detail="Type invalide. Utilisez 'home' ou 'work'")
+    result = await db.quick_favorites.delete_one({"type": fav_type})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Favori rapide non trouvé")
+    return {"message": "Favori rapide supprimé"}
+
+# ==================== SEARCH HISTORY ====================
+
+@api_router.get("/search-history", response_model=List[SearchHistory])
+async def get_search_history(limit: int = 10):
+    """Get recent search history"""
+    history = await db.search_history.find().sort("timestamp", -1).limit(limit).to_list(limit)
+    return [SearchHistory(**h) for h in history]
+
+@api_router.post("/search-history", response_model=SearchHistory)
+async def add_search_history(request: SearchHistoryCreate):
+    """Add a search to history"""
+    # Check if similar search exists in last 5 minutes to avoid duplicates
+    five_min_ago = datetime.utcnow() - timedelta(minutes=5)
+    existing = await db.search_history.find_one({
+        "query": request.query,
+        "timestamp": {"$gte": five_min_ago}
+    })
+    
+    if existing:
+        # Update timestamp of existing entry
+        await db.search_history.update_one(
+            {"id": existing["id"]},
+            {"$set": {"timestamp": datetime.utcnow()}}
+        )
+        return SearchHistory(**existing)
+    
+    # Create new entry
+    history_entry = SearchHistory(**request.dict())
+    await db.search_history.insert_one(history_entry.dict())
+    
+    # Keep only last 50 entries
+    count = await db.search_history.count_documents({})
+    if count > 50:
+        oldest = await db.search_history.find().sort("timestamp", 1).limit(count - 50).to_list(count - 50)
+        if oldest:
+            ids_to_delete = [o["id"] for o in oldest]
+            await db.search_history.delete_many({"id": {"$in": ids_to_delete}})
+    
+    return history_entry
+
+@api_router.delete("/search-history")
+async def clear_search_history():
+    """Clear all search history"""
+    await db.search_history.delete_many({})
+    return {"message": "Historique effacé"}
+
+@api_router.delete("/search-history/{history_id}")
+async def delete_search_history_item(history_id: str):
+    """Delete a specific search history item"""
+    result = await db.search_history.delete_one({"id": history_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Entrée non trouvée")
+    return {"message": "Entrée supprimée"}
 
 # Include the router in the main app
 app.include_router(api_router)
