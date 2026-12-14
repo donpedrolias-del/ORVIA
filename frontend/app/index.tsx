@@ -499,7 +499,7 @@ export default function Index() {
       </TouchableOpacity>
 
       {/* UI Overlay */}
-      <View style={[styles.overlay, { paddingTop: insets.top, pointerEvents: 'box-none' as any }]}>
+      <View style={[styles.overlay, { paddingTop: insets.top, zIndex: 10 }]} pointerEvents="box-none">
         
         {/* Panneau de navigation (départ → arrivée) */}
         {showNavPanel ? (
@@ -702,10 +702,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COULEURS.fondPrincipal,
+    position: 'relative',
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'space-between',
+    zIndex: 100,
   },
   headerOverlay: {
     backgroundColor: COULEURS.fondPrincipal + 'CC',
