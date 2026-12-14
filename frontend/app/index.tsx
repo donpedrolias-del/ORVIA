@@ -94,6 +94,8 @@ export default function Index() {
   const [parkingLoading, setParkingLoading] = useState(false);
   const [bottomSheetExpanded, setBottomSheetExpanded] = useState(false);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
+  const [locationPermission, setLocationPermission] = useState<'pending' | 'granted' | 'denied'>('pending');
+  const [locationLoading, setLocationLoading] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   // === INITIALISATION ===
@@ -119,18 +121,62 @@ export default function Index() {
   // === LOCALISATION ===
   const demanderPermissionLocalisation = async () => {
     try {
+      setLocationLoading(true);
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') obtenirPosition();
-    } catch (e) { /* ignore */ }
+      if (status === 'granted') {
+        setLocationPermission('granted');
+        obtenirPosition();
+      } else {
+        setLocationPermission('denied');
+        Alert.alert(
+          langue === 'fr' ? 'Localisation désactivée' : 'Location disabled',
+          langue === 'fr' 
+            ? 'Active la localisation dans les paramètres pour profiter pleinement d\'ORVIA'
+            : 'Enable location in settings to fully enjoy ORVIA'
+        );
+      }
+    } catch (e) {
+      setLocationPermission('denied');
+    } finally {
+      setLocationLoading(false);
+    }
   };
 
   const obtenirPosition = async () => {
     try {
+      setLocationLoading(true);
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setLocalisation(loc);
+      setLocationPermission('granted');
       // Démarrer le suivi de la boussole
       demarrerBoussole();
-    } catch (e) { /* ignore */ }
+      // Démarrer le suivi de position en temps réel
+      demarrerSuiviPosition();
+    } catch (e) {
+      console.log('Erreur localisation:', e);
+    } finally {
+      setLocationLoading(false);
+    }
+  };
+
+  // Suivi de position en temps réel
+  const demarrerSuiviPosition = async () => {
+    try {
+      if (locationSubscription.current) return;
+      locationSubscription.current = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, timeInterval: 3000, distanceInterval: 10 },
+        (pos) => {
+          setLocalisation(pos);
+          if (pos.coords.speed !== null && pos.coords.speed >= 0) {
+            const v = pos.coords.speed * 3.6;
+            setVitesseActuelle(Math.round(v));
+            if (navigationEnCours && surveillanceVitesse && voixActivee) verifierVitesse(v);
+          }
+        },
+      );
+    } catch (e) {
+      console.log('Erreur suivi position:', e);
+    }
   };
 
   // === BOUSSOLE ===
@@ -431,6 +477,26 @@ export default function Index() {
         selectedMarkerId={lieuSelectionne?.id}
         heading={heading}
       />
+
+      {/* Bouton de localisation flottant */}
+      <TouchableOpacity
+        style={[
+          styles.locationBtn,
+          localisation && styles.locationBtnActive
+        ]}
+        onPress={demanderPermissionLocalisation}
+        disabled={locationLoading}
+      >
+        {locationLoading ? (
+          <ActivityIndicator size="small" color={COULEURS.violet} />
+        ) : (
+          <Ionicons
+            name={localisation ? "navigate" : "navigate-outline"}
+            size={22}
+            color={localisation ? COULEURS.violet : COULEURS.texteSecondaire}
+          />
+        )}
+      </TouchableOpacity>
 
       {/* UI Overlay */}
       <View style={[styles.overlay, { paddingTop: insets.top, pointerEvents: 'box-none' as any }]}>
@@ -741,5 +807,28 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  locationBtn: {
+    position: 'absolute',
+    right: 16,
+    top: 180,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COULEURS.fondPrincipal,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
+    zIndex: 100,
+  },
+  locationBtnActive: {
+    borderColor: COULEURS.violet,
+    backgroundColor: COULEURS.fondSecondaire,
   },
 });
